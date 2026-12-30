@@ -52,8 +52,11 @@ describe('rent lines & prorated rent', () => {
     const lines = Calc.calcRentLines(200000);
     assert.equal(lines.length, 3);
     assert.equal(lines[0].amount, 50000);
+    assert.equal(lines[0].shortLabel, '余裕');
     assert.equal(lines[1].amount, 60000);
+    assert.equal(lines[1].shortLabel, '標準');
     assert.equal(lines[2].amount, 66000);
+    assert.equal(lines[2].shortLabel, '上限');
   });
 
   it('calculates prorated rent for day 1, day 15, and day 31', () => {
@@ -159,7 +162,7 @@ describe('confirm message & share summary safety', () => {
       disinfection: false,
     });
     assert.ok(summary.includes('家賃7万円'));
-    assert.ok(summary.includes('3月繁忙期引越し'));
+    assert.ok(summary.includes('繁忙期（2〜4月）引越し'));
     assert.ok(summary.includes('見直し余地'));
     assert.equal(summary.includes('123'), false);
     assert.equal(summary.includes('275'), false);
@@ -295,6 +298,20 @@ describe('HTML, assets, security & forbidden words integrity', () => {
     assert.ok(appJs.includes('e.preventDefault()'));
     assert.ok(appJs.includes('window.history.replaceState'));
     assert.ok(appJs.includes('const copied = document.execCommand'));
+  });
+
+  it('includes v1 design review UX improvements across HTML, constants, and JS', () => {
+    assert.equal(C.SAVINGS_PRESETS.length, 4);
+    assert.ok(html.includes('id="saving-diff-chip"') && html.includes('<button type="button" id="saving-diff-chip"'));
+    assert.ok(html.includes('id="btn-toggle-confirm-full"'));
+    assert.ok(html.includes('来月分の家賃（前払い）'));
+    assert.ok(html.includes('繁忙期（2〜4月）'));
+    assert.equal(html.includes('3月繁忙期'), false);
+    assert.equal(html.includes('翌月前家賃'), false);
+    assert.ok(html.includes('遮光カーテン・LED照明'));
+    assert.ok(appJs.includes('一部入力例'));
+    assert.ok(appJs.includes('当サイトのフリマツールで資金を作る'));
+    assert.ok(appJs.includes('来月分の家賃（前払い）'));
   });
 
   it('includes valid favicon.svg and 1200x630 ogp.png', () => {

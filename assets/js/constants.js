@@ -60,10 +60,17 @@
     Object.freeze({ label: '30万円', value: 300000 }),
   ]);
 
+  const SAVINGS_PRESETS = Object.freeze([
+    Object.freeze({ label: '50万円', value: 500000 }),
+    Object.freeze({ label: '80万円', value: 800000 }),
+    Object.freeze({ label: '100万円', value: 1000000 }),
+    Object.freeze({ label: '150万円', value: 1500000 }),
+  ]);
+
   const RENT_RATIOS = Object.freeze([
-    Object.freeze({ key: 'comfort', label: '余裕ライン', rate: 0.25 }),
-    Object.freeze({ key: 'standard', label: '標準目安', rate: 0.3 }),
-    Object.freeze({ key: 'upper', label: '上限目安', rate: 0.33 }),
+    Object.freeze({ key: 'comfort', label: '余裕ライン', shortLabel: '余裕', rate: 0.25 }),
+    Object.freeze({ key: 'standard', label: '標準目安', shortLabel: '標準', rate: 0.3 }),
+    Object.freeze({ key: 'upper', label: '上限目安', shortLabel: '上限', rate: 0.33 }),
   ]);
 
   const MONTH_OPTIONS = Object.freeze([0, 0.5, 1, 2]);
@@ -126,6 +133,7 @@
     DEFAULTS,
     LIMITS,
     TAKEHOME_PRESETS,
+    SAVINGS_PRESETS,
     RENT_RATIOS,
     MONTH_OPTIONS,
     GUARANTEE_OPTIONS,

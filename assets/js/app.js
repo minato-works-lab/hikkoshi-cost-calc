@@ -9,9 +9,12 @@
   // --- State ---
   let state = Object.assign({}, C.DEFAULTS);
   let isExampleMode = true;
+  let hasUserEdited = false;
   let saveEnabled = false;
   let isUrlTempMode = false;
   let savedPrefsBackup = null;
+  let isConfirmExpanded = false;
+  let currentConfirmText = '';
   let lastSnapshot = null;
   let toastTimer = null;
   let summaryVisible = true;
@@ -63,8 +66,13 @@
   const elConfirmCountBadge = document.getElementById('confirm-count-badge');
   const elConfirmEmptyNote = document.getElementById('confirm-empty-note');
   const elConfirmActiveArea = document.getElementById('confirm-active-area');
+  const elConfirmPreviewWrap = document.getElementById('confirm-preview-wrap');
   const elConfirmMessageText = document.getElementById('confirm-message-text');
+  const elBtnToggleConfirmFull = document.getElementById('btn-toggle-confirm-full');
   const elBtnCopyConfirm = document.getElementById('btn-copy-confirm');
+  const elBtnClearSavings = document.getElementById('btn-clear-savings');
+  const elReviewDiagnosticAnchor = document.getElementById('review-diagnostic-anchor');
+  const elConfirmMessageSection = document.getElementById('confirm-message-section');
 
   const elPeakDiffBadge = document.getElementById('peak-diff-badge');
   const elInputPeakMult = document.getElementById('input-peak-mult');
@@ -242,6 +250,7 @@
       });
       if (res.ok) {
         isExampleMode = false;
+        hasUserEdited = true;
         state[opts.key] = res.value;
         persistPrefs();
         render();
@@ -294,24 +303,35 @@
         btn.classList.add('is-active');
       }
 
-      const ratioSpan = document.createElement('span');
-      ratioSpan.className = 'rent-line-ratio';
-      ratioSpan.textContent = line.percentLabel + ' ' + line.label;
-
       const amtSpan = document.createElement('span');
       amtSpan.className = 'rent-line-amount';
       amtSpan.textContent = Calc.formatYen(line.roundedThousand);
 
+      const ratioSpan = document.createElement('span');
+      ratioSpan.className = 'rent-line-ratio';
+
+      const shortSpan = document.createElement('span');
+      shortSpan.className = 'rent-line-short';
+      shortSpan.textContent = line.percentLabel + ' ' + line.shortLabel;
+
+      const fullSpan = document.createElement('span');
+      fullSpan.className = 'rent-line-full';
+      fullSpan.textContent = line.percentLabel + ' ' + line.label;
+
+      ratioSpan.appendChild(shortSpan);
+      ratioSpan.appendChild(fullSpan);
+
       const applySpan = document.createElement('span');
       applySpan.className = 'rent-line-apply';
-      applySpan.textContent = state.rent === line.roundedThousand ? '反映中' : 'タップで反映';
+      applySpan.textContent = state.rent === line.roundedThousand ? '反映中' : '家賃へ反映';
 
-      btn.appendChild(ratioSpan);
       btn.appendChild(amtSpan);
+      btn.appendChild(ratioSpan);
       btn.appendChild(applySpan);
 
       btn.addEventListener('click', function () {
         isExampleMode = false;
+        hasUserEdited = true;
         state.rent = line.roundedThousand;
         elInputRent.value = formatInputValue(state.rent);
         setFieldError(elInputRent, elErrorRent, '');
@@ -329,7 +349,7 @@
     const items = result.items;
     const rows = [
       { label: '日割り家賃（' + result.prorated.daysCharged + '日分）', val: items.proratedRent },
-      { label: '翌月前家賃（管理費込）', val: items.advanceRent },
+      { label: '来月分の家賃（前払い・管理費込）', val: items.advanceRent },
       { label: '敷金（' + state.depositMonths + 'ヶ月）', val: items.deposit },
       { label: '礼金（' + state.keyMoneyMonths + 'ヶ月）', val: items.keyMoney },
       { label: '初回保証料（' + Math.round(state.guaranteeRate * 100) + '%）', val: items.guaranteeFee },
@@ -397,7 +417,7 @@
     const link = document.createElement('a');
     link.href = '#furima-cross-sell';
     link.className = 'status-banner-link';
-    link.textContent = '引越し前の断捨離ツールを見る ↓';
+    link.textContent = '当サイトのフリマツールで資金を作る ↓';
 
     banner.appendChild(title);
     banner.appendChild(text);
@@ -444,8 +464,16 @@
   function render() {
     const result = Calc.calculateAll(state);
 
-    // Example badge
-    elExampleBadge.hidden = !isExampleMode;
+    // Example badge (keep visible as 一部入力例 when only URL hints override defaults)
+    if (isExampleMode && !isUrlTempMode) {
+      elExampleBadge.hidden = false;
+      elExampleBadge.textContent = '入力例';
+    } else if (isUrlTempMode && !savedPrefsBackup && !hasUserEdited) {
+      elExampleBadge.hidden = false;
+      elExampleBadge.textContent = '一部入力例';
+    } else {
+      elExampleBadge.hidden = true;
+    }
 
     // Summary hero
     elGrandTotalMan.textContent = Calc.formatMan(result.grandTotal);
@@ -459,18 +487,27 @@
       (result.furnitureCost / 10000).toFixed(1) +
       '万';
 
+    clearChildren(elSavingDiffChip);
+    const diffLabel = document.createElement('span');
+    diffLabel.className = 'saving-diff-label';
+    const diffCta = document.createElement('span');
+    diffCta.className = 'saving-diff-cta';
+
     if (result.contractSavings > 0) {
       elSavingDiffChip.className = 'saving-diff-chip is-saving';
-      elSavingDiffChip.textContent =
-        '見直し可能額：標準より −' +
-        Calc.formatMan(result.contractSavings) +
-        '（−' +
-        Calc.formatYen(result.contractSavings) +
-        '）';
+      diffLabel.textContent = '見直し可能額 ';
+      const diffAmt = document.createElement('span');
+      diffAmt.className = 'nowrap';
+      diffAmt.textContent = '−' + Calc.formatMan(result.contractSavings);
+      diffLabel.appendChild(diffAmt);
+      diffCta.textContent = '確認文へ →';
     } else {
       elSavingDiffChip.className = 'saving-diff-chip is-neutral';
-      elSavingDiffChip.textContent = '標準見積もりベース（見直し0項目）';
+      diffLabel.textContent = '標準見積もり（0件）';
+      diffCta.textContent = '見直す →';
     }
+    elSavingDiffChip.appendChild(diffLabel);
+    elSavingDiffChip.appendChild(diffCta);
 
     if (result.remainingSavings !== null) {
       elSummarySavingsRow.hidden = false;
@@ -492,7 +529,9 @@
 
     // Step 2 dynamic notes
     if (result.prorated.daysCharged === 0) {
-      elMoveInNote.textContent = '1日入居：日割り 0円 ＋ 翌月前家賃 ' + Calc.formatYen(result.prorated.advanceRent);
+      elMoveInNote.textContent =
+        '1日入居：日割り 0円 ＋ 来月分の家賃（前払い） ' +
+        Calc.formatYen(result.prorated.advanceRent);
     } else {
       elMoveInNote.textContent =
         state.moveInDay +
@@ -500,7 +539,7 @@
         Calc.formatYen(result.prorated.proratedRent) +
         '（' +
         result.prorated.daysCharged +
-        '日分）＋ 翌月前家賃';
+        '日分）＋ 来月分の家賃（前払い）';
     }
 
     elBrokerageFeeDisplay.textContent = Calc.formatYen(result.items.brokerage);
@@ -515,6 +554,14 @@
 
     // Sync selection buttons
     syncButtonGroup('[data-takehome-preset]', 'data-takehome-preset', state.takehome);
+    syncButtonGroup(
+      '[data-savings-preset]',
+      'data-savings-preset',
+      state.savings === null ? '' : state.savings
+    );
+    if (elBtnClearSavings) {
+      elBtnClearSavings.hidden = state.savings === null;
+    }
     syncButtonGroup('[data-deposit-months]', 'data-deposit-months', state.depositMonths);
     syncButtonGroup('[data-keymoney-months]', 'data-keymoney-months', state.keyMoneyMonths);
     syncButtonGroup('[data-guarantee-rate]', 'data-guarantee-rate', state.guaranteeRate);
@@ -535,11 +582,22 @@
     if (reviewCount === 0) {
       elConfirmEmptyNote.hidden = false;
       elConfirmActiveArea.hidden = true;
-      elConfirmMessageText.value = '';
+      currentConfirmText = '';
+      elConfirmMessageText.textContent = '';
+      if (elBtnToggleConfirmFull) elBtnToggleConfirmFull.hidden = true;
     } else {
       elConfirmEmptyNote.hidden = true;
       elConfirmActiveArea.hidden = false;
-      elConfirmMessageText.value = Calc.generateConfirmMessage(state, result);
+      currentConfirmText = Calc.generateConfirmMessage(state, result);
+      elConfirmMessageText.textContent = currentConfirmText;
+      if (elConfirmPreviewWrap) {
+        elConfirmPreviewWrap.classList.toggle('is-collapsed', !isConfirmExpanded);
+      }
+      if (elBtnToggleConfirmFull) {
+        elBtnToggleConfirmFull.hidden = false;
+        elBtnToggleConfirmFull.setAttribute('aria-expanded', isConfirmExpanded ? 'true' : 'false');
+        elBtnToggleConfirmFull.textContent = isConfirmExpanded ? '折りたたむ' : '全文を表示';
+      }
     }
 
     // Moving peak badge
@@ -554,7 +612,7 @@
         '倍）';
     } else {
       elPeakDiffBadge.textContent =
-        '3月繁忙期だと通常期比 +' +
+        '繁忙期（2〜4月）だと通常期比 +' +
         Calc.formatYen(result.movingPeakDiff) +
         '（×' +
         state.peakMultiplier.toFixed(1) +
@@ -591,6 +649,7 @@
     document.querySelectorAll(selector).forEach(function (btn) {
       btn.addEventListener('click', function () {
         isExampleMode = false;
+        hasUserEdited = true;
         const raw = btn.getAttribute(dataAttr);
         state[stateKey] = parseFn ? parseFn(raw) : raw;
         if (afterFn) afterFn(state[stateKey]);
@@ -678,6 +737,7 @@
 
     elSelectMoveInDay.addEventListener('change', function () {
       isExampleMode = false;
+      hasUserEdited = true;
       state.moveInDay = Number(elSelectMoveInDay.value) || 1;
       persistPrefs();
       render();
@@ -713,6 +773,7 @@
       btn.addEventListener('click', function () {
         const key = btn.getAttribute('data-option');
         isExampleMode = false;
+        hasUserEdited = true;
         state[key] = !state[key];
         pushEvent('option_toggle', { option_name: key, enabled: state[key] });
         persistPrefs();
@@ -722,6 +783,7 @@
 
     elInputPeakMult.addEventListener('input', function () {
       isExampleMode = false;
+      hasUserEdited = true;
       state.peakMultiplier = Math.round(Number(elInputPeakMult.value) * 10) / 10;
       if (state.season !== 'peak') {
         state.season = 'peak';
@@ -771,13 +833,63 @@
     });
 
     elBtnCopyConfirm.addEventListener('click', function () {
-      copyText(elConfirmMessageText.value, '確認メッセージをコピーしました', 'confirm_message');
+      copyText(currentConfirmText, '確認メッセージをコピーしました', 'confirm_message');
     });
 
+    if (elBtnToggleConfirmFull) {
+      elBtnToggleConfirmFull.addEventListener('click', function () {
+        isConfirmExpanded = !isConfirmExpanded;
+        render();
+      });
+    }
+
+    elSavingDiffChip.addEventListener('click', function () {
+      const result = Calc.calculateAll(state);
+      const target =
+        result.reviewedItems.length > 0 ? elConfirmMessageSection : elReviewDiagnosticAnchor;
+      if (!target) return;
+      const reduceMotion =
+        window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      target.scrollIntoView({ behavior: reduceMotion ? 'auto' : 'smooth', block: 'start' });
+      target.focus({ preventScroll: true });
+    });
+
+    document.querySelectorAll('[data-savings-preset]').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        const val = Number(btn.getAttribute('data-savings-preset'));
+        isExampleMode = false;
+        hasUserEdited = true;
+        if (state.savings === val) {
+          state.savings = null;
+          elInputSavings.value = '';
+        } else {
+          state.savings = val;
+          elInputSavings.value = formatInputValue(val);
+        }
+        setFieldError(elInputSavings, elErrorSavings, '');
+        render();
+      });
+    });
+
+    if (elBtnClearSavings) {
+      elBtnClearSavings.addEventListener('click', function () {
+        state.savings = null;
+        elInputSavings.value = '';
+        setFieldError(elInputSavings, elErrorSavings, '');
+        render();
+      });
+    }
+
     elBtnResetAll.addEventListener('click', function () {
-      lastSnapshot = { state: Object.assign({}, state), isExampleMode: isExampleMode };
+      lastSnapshot = {
+        state: Object.assign({}, state),
+        isExampleMode: isExampleMode,
+        hasUserEdited: hasUserEdited,
+      };
       state = Object.assign({}, C.DEFAULTS);
       isExampleMode = true;
+      hasUserEdited = false;
+      isConfirmExpanded = false;
       isUrlTempMode = false;
       elUrlOverrideBar.hidden = true;
       elSavedRestoredBadge.hidden = true;
@@ -788,6 +900,7 @@
         if (lastSnapshot) {
           state = lastSnapshot.state;
           isExampleMode = lastSnapshot.isExampleMode;
+          hasUserEdited = lastSnapshot.hasUserEdited;
           lastSnapshot = null;
           syncInputsFromState();
           persistPrefs();

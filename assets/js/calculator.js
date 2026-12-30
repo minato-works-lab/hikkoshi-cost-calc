@@ -253,6 +253,7 @@
       return {
         key: r.key,
         label: r.label,
+        shortLabel: r.shortLabel,
         rate: r.rate,
         percentLabel: Math.round(r.rate * 100) + '%',
         amount: Math.round(raw),
@@ -516,7 +517,7 @@
   function generateShareSummary(rawState, calcResult) {
     const result = calcResult || calculateAll(rawState);
     const s = result.state;
-    const seasonLabel = s.season === 'peak' ? '3月繁忙期引越し' : '通常期引越し';
+    const seasonLabel = s.season === 'peak' ? '繁忙期（2〜4月）引越し' : '通常期引越し';
     const rentLabel = '家賃' + formatManShort(s.rent);
     const totalLabel = '約' + formatMan(result.grandTotal);
     const savingPart =

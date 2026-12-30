@@ -14,7 +14,7 @@
   </script>
   <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-8892239425269161" crossorigin="anonymous"></script>
   <title>引越し・新生活 初期費用＆家賃ライン逆算シミュレーター【無料】賃貸見積もり見直し診断</title>
-  <meta name="description" content="手取り月収からの適正家賃逆算、賃貸契約の初期費用と任意オプション（仲介手数料・消毒・24時間サポート等）の見直し診断、3月繁忙期の引越し相場差、引越し後の貯金残高を一括試算。確認メッセージもワンタップコピーできる無料ツール。" />
+  <meta name="description" content="手取り月収からの適正家賃逆算、賃貸契約の初期費用と任意オプション（仲介手数料・消毒・24時間サポート等）の見直し診断、繁忙期（2〜4月）の引越し相場差、引越し後の貯金残高を一括試算。確認メッセージもワンタップコピーできる無料ツール。" />
   <link rel="canonical" href="https://minato-works-lab.github.io/hikkoshi-cost-calc/" />
   <link rel="icon" href="./assets/img/favicon.svg" type="image/svg+xml" />
   <meta property="og:title" content="引越し・新生活 初期費用＆家賃ライン逆算シミュレーター｜Minato Works" />
@@ -90,10 +90,10 @@
           },
           {
             "@type": "Question",
-            "name": "3月の繁忙期は通常期より引越し代がどれくらい高くなりますか？",
+            "name": "繁忙期（2〜4月）は通常期より引越し代がどれくらい高くなりますか？",
             "acceptedAnswer": {
               "@type": "Answer",
-              "text": "時期・距離・曜日・荷物量で大きく変わりますが、3月中旬〜4月上旬のピーク期は通常期（5〜1月）の1.5倍〜2倍前後になることが一般的です。平日便や午後便の選択、入居時期の前倒し・後ろ倒しで費用差を抑えやすくなります。"
+              "text": "時期・距離・曜日・荷物量で大きく変わりますが、繁忙期（2〜4月、特に3月中旬〜4月上旬のピーク期）は通常期（5〜1月）の1.5倍〜2倍前後になることが一般的です。平日便や午後便の選択、入居時期の前倒し・後ろ倒しで費用差を抑えやすくなります。"
             }
           },
           {
@@ -163,7 +163,7 @@
 
           <p id="summary-breakdown-line" class="summary-breakdown-line">契約 41.0万 / 引越し 5.0万 / 家具家電 15.0万</p>
 
-          <div id="saving-diff-chip" class="saving-diff-chip is-neutral">標準見積もりベース（見直し0項目）</div>
+          <button type="button" id="saving-diff-chip" class="saving-diff-chip is-neutral">標準見積もり（0件）</button>
 
           <div id="summary-savings-row" class="summary-savings-row" hidden>
             <span class="summary-savings-label">引越し後の貯金残高</span>
@@ -195,11 +195,11 @@
       <!-- 3-Step Interactive Form Column -->
       <div class="steps-column">
         <form id="hikkoshi-form" class="steps-form" novalidate>
-          <!-- STEP 1: Take-home pay -> Rent line -->
+          <!-- STEP 1: Take-home pay -> Rent line & Optional Savings -->
           <section id="step-takehome" class="step-card" aria-labelledby="step1-title">
             <div class="step-header">
               <span class="step-badge">STEP 1</span>
-              <h2 id="step1-title" class="step-title">手取りから適正家賃ラインを逆算</h2>
+              <h2 id="step1-title" class="step-title">手取り・貯金で予算を確認</h2>
             </div>
 
             <div class="field-group">
@@ -230,6 +230,34 @@
 
             <p class="sub-label">タップでSTEP 2の「家賃」に反映</p>
             <div id="rent-line-list" class="rent-line-grid" role="group" aria-label="適正家賃ライン"></div>
+
+            <div class="field-group step-subdivider">
+              <div class="label-row-between">
+                <label for="input-savings" class="field-label">手元の貯金額 <span class="optional-tag">任意</span></label>
+                <button type="button" id="btn-clear-savings" class="mini-clear-btn" hidden>クリア</button>
+              </div>
+              <div class="input-with-unit">
+                <input
+                  id="input-savings"
+                  name="savings"
+                  type="text"
+                  inputmode="decimal"
+                  autocomplete="off"
+                  class="text-input"
+                  placeholder="例：1,000,000 または 100万"
+                  aria-describedby="savings-helper-note error-savings"
+                />
+                <span class="input-unit" aria-hidden="true">円</span>
+              </div>
+              <div id="savings-presets" class="preset-grid preset-grid-4 input-after-presets" role="group" aria-label="貯金額プリセット">
+                <button type="button" class="chip-btn" data-savings-preset="500000" aria-pressed="false">50万円</button>
+                <button type="button" class="chip-btn" data-savings-preset="800000" aria-pressed="false">80万円</button>
+                <button type="button" class="chip-btn" data-savings-preset="1000000" aria-pressed="false">100万円</button>
+                <button type="button" class="chip-btn" data-savings-preset="1500000" aria-pressed="false">150万円</button>
+              </div>
+              <p id="savings-helper-note" class="field-hint">入力すると引越し後の残高と生活防衛費目安（手取り3ヶ月分）との差を上部カードに表示します。</p>
+              <p id="error-savings" class="field-error" role="alert" hidden></p>
+            </div>
           </section>
 
           <!-- STEP 2: Contract initial costs & optional review -->
@@ -281,9 +309,9 @@
 
             <div class="two-col-fields">
               <div class="field-group">
-                <label for="select-movein-day" class="field-label">入居日（日割り＋翌月前家賃）</label>
+                <label for="select-movein-day" class="field-label">入居日（日割り＋来月分の家賃）</label>
                 <select id="select-movein-day" name="moveInDay" class="select-input"></select>
-                <p id="movein-note" class="field-hint">1日入居：日割り 0円 ＋ 翌月前家賃</p>
+                <p id="movein-note" class="field-hint">1日入居：日割り 0円 ＋ 来月分の家賃（前払い）</p>
               </div>
 
               <div class="field-group">
@@ -335,7 +363,7 @@
               </div>
             </fieldset>
 
-            <div class="review-divider">
+            <div id="review-diagnostic-anchor" class="review-divider" tabindex="-1">
               <h3 class="subsection-title">任意オプション・見直し診断</h3>
               <p class="field-hint">標準見積もりとの差額を自動算出します。物件や管理会社規定により必須となる場合があります。</p>
             </div>
@@ -434,15 +462,17 @@
             </div>
 
             <!-- Confirm message auto generator -->
-            <div id="confirm-message-section" class="confirm-box">
+            <div id="confirm-message-section" class="confirm-box" tabindex="-1">
               <div class="confirm-head">
-                <h3 class="subsection-title">不動産会社への確認メッセージ</h3>
+                <h3 class="subsection-title">不動産会社への確認文</h3>
                 <span id="confirm-count-badge" class="count-pill">見直し 0件</span>
               </div>
               <p id="confirm-empty-note" class="confirm-empty-note">見直し項目を選ぶと確認メッセージが自動生成されます（角を立てずに任意確認できる丁寧な文面）。</p>
               <div id="confirm-active-area" hidden>
-                <label for="confirm-message-text" class="sr-only">確認メッセージ本文</label>
-                <textarea id="confirm-message-text" class="confirm-textarea" rows="8" readonly></textarea>
+                <div id="confirm-preview-wrap" class="confirm-preview-wrap is-collapsed">
+                  <div id="confirm-message-text" class="confirm-preview-box" role="region" aria-label="確認メッセージ本文"></div>
+                </div>
+                <button type="button" id="btn-toggle-confirm-full" class="confirm-expand-btn" aria-expanded="false" aria-controls="confirm-preview-wrap" hidden>全文を表示</button>
                 <div class="confirm-actions">
                   <button type="button" id="btn-copy-confirm" class="primary-action-btn">確認メッセージをコピー</button>
                 </div>
@@ -451,11 +481,11 @@
             </div>
           </section>
 
-          <!-- STEP 3: Moving costs, furniture, savings check -->
+          <!-- STEP 3: Moving costs, furniture, prefs -->
           <section id="step-moving" class="step-card" aria-labelledby="step3-title">
             <div class="step-header">
               <span class="step-badge">STEP 3</span>
-              <h2 id="step3-title" class="step-title">引越し代・家具家電・貯金残高チェック</h2>
+              <h2 id="step3-title" class="step-title">引越し代・家具家電・条件保存</h2>
             </div>
 
             <fieldset class="choice-fieldset">
@@ -466,14 +496,14 @@
                   <span class="chip-sub">基準相場 ×1.0</span>
                 </button>
                 <button type="button" class="chip-btn chip-stacked" data-season="peak" aria-pressed="false">
-                  <span class="chip-main">3月繁忙期</span>
+                  <span class="chip-main">繁忙期（2〜4月）</span>
                   <span class="chip-sub">割増係数を調整可</span>
                 </button>
               </div>
             </fieldset>
 
             <div class="peak-meta-row">
-              <span id="peak-diff-badge" class="peak-diff-badge">3月繁忙期だと通常期比 +25,000円（×1.5倍目安）</span>
+              <span id="peak-diff-badge" class="peak-diff-badge">繁忙期（2〜4月）だと通常期比 +25,000円（×1.5倍目安）</span>
             </div>
 
             <div id="peak-slider-wrap" class="slider-box">
@@ -544,25 +574,6 @@
               <p id="error-furniture" class="field-error" role="alert" hidden></p>
             </div>
 
-            <div class="field-group">
-              <label for="input-savings" class="field-label">手元の貯金額 <span class="optional-tag">任意</span></label>
-              <div class="input-with-unit">
-                <input
-                  id="input-savings"
-                  name="savings"
-                  type="text"
-                  inputmode="decimal"
-                  autocomplete="off"
-                  class="text-input"
-                  placeholder="例：1,000,000 または 100万"
-                  aria-describedby="savings-helper-note error-savings"
-                />
-                <span class="input-unit" aria-hidden="true">円</span>
-              </div>
-              <p id="savings-helper-note" class="field-hint">入力すると引越し後の残高と生活防衛費目安（手取り3ヶ月分）との差を表示します。</p>
-              <p id="error-savings" class="field-error" role="alert" hidden></p>
-            </div>
-
             <div class="prefs-row">
               <div class="prefs-text">
                 <label for="toggle-save-prefs" class="prefs-title">この条件をこの端末内に保存する</label>
@@ -620,7 +631,7 @@
           </div>
           <div class="point-item">
             <h3 class="point-title">3. 入居日と引越し時期を調整</h3>
-            <p class="point-text">3月繁忙期を避け、平日や午後便を選ぶと引越し代が大きく変わることがあります。入居日を月末や月初に寄せることで、日割り家賃と重複家賃も管理しやすくなります。</p>
+            <p class="point-text">繁忙期（2〜4月）を避け、平日や午後便を選ぶと引越し代が大きく変わることがあります。入居日を月末や月初に寄せることで、日割り家賃と重複家賃も管理しやすくなります。</p>
           </div>
         </div>
       </article>
@@ -639,7 +650,7 @@
       </article>
 
       <article class="guide-block">
-        <h2 class="section-title">3月繁忙期と通常期の引越し相場差の目安</h2>
+        <h2 class="section-title">繁忙期（2〜4月）と通常期の引越し相場差の目安</h2>
         <p class="guide-text">距離・曜日・トラック空き状況で大きく変動しますが、本シミュレーターで採用している同一市区町村〜近距離移動の参考相場は以下の通りです。</p>
         <div class="table-wrap">
           <table class="rate-table">
@@ -647,7 +658,7 @@
               <tr>
                 <th>荷物量</th>
                 <th>通常期（5〜1月）</th>
-                <th>3月繁忙期（1.5倍目安）</th>
+                <th>繁忙期（2〜4月・1.5倍目安）</th>
                 <th>ピーク期（2.0倍目安）</th>
               </tr>
             </thead>
@@ -729,12 +740,12 @@
           <div class="faq-item">
             <h3 class="faq-heading">
               <button type="button" class="faq-trigger" aria-expanded="false" aria-controls="faq-a5">
-                <span>3月の繁忙期は通常期より引越し代がどれくらい高くなりますか？</span>
+                <span>繁忙期（2〜4月）は通常期より引越し代がどれくらい高くなりますか？</span>
                 <span class="chevron-icon" aria-hidden="true"></span>
               </button>
             </h3>
             <div id="faq-a5" class="faq-panel" hidden="until-found">
-              <p>時期・距離・曜日・荷物量で大きく変わりますが、3月中旬〜4月上旬のピーク期は通常期（5〜1月）の1.5倍〜2倍前後になることが一般的です。平日便や午後便の選択、入居時期の前倒し・後ろ倒しで費用差を抑えやすくなります。</p>
+              <p>時期・距離・曜日・荷物量で大きく変わりますが、繁忙期（2〜4月、特に3月中旬〜4月上旬のピーク期）は通常期（5〜1月）の1.5倍〜2倍前後になることが一般的です。平日便や午後便の選択、入居時期の前倒し・後ろ倒しで費用差を抑えやすくなります。</p>
             </div>
           </div>
 
@@ -796,7 +807,7 @@
               <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2v4"/><path d="M5 12h14"/><path d="M19 12a7 7 0 0 0-14 0"/><path d="M8 16h8"/><path d="M10 20h4"/></svg>
             </div>
             <div class="pr-info">
-              <div class="pr-title">遮光カーテン・LEDシーリングライト</div>
+              <div class="pr-title">遮光カーテン・LED照明</div>
               <p class="pr-desc">入居初日から必要になりやすい2点。採寸後に合わせて手配しておくと安心です。</p>
             </div>
           </div>
