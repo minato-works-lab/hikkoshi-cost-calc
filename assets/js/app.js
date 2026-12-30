@@ -1,0 +1,823 @@
+/* Minato Works — 引越し・新生活 初期費用＆家賃ライン逆算シミュレーター UI Controller */
+(function () {
+  'use strict';
+
+  const C = window.HIKKOSHI_CONSTANTS;
+  const Calc = window.HIKKOSHI_CALC;
+  if (!C || !Calc) return;
+
+  // --- State ---
+  let state = Object.assign({}, C.DEFAULTS);
+  let isExampleMode = true;
+  let saveEnabled = false;
+  let lastSnapshot = null;
+  let toastTimer = null;
+  let summaryVisible = true;
+  let summaryAboveViewport = false;
+  let lastCalcBand = null;
+
+  // --- Elements ---
+  const elSummaryCard = document.getElementById('summary-card');
+  const elSummaryHeading = document.getElementById('summary-heading');
+  const elExampleBadge = document.getElementById('example-badge');
+  const elBtnShareSummary = document.getElementById('btn-share-summary');
+  const elGrandTotalMan = document.getElementById('grand-total-man');
+  const elGrandTotalYen = document.getElementById('grand-total-yen');
+  const elBreakdownLine = document.getElementById('summary-breakdown-line');
+  const elSavingDiffChip = document.getElementById('saving-diff-chip');
+  const elSummarySavingsRow = document.getElementById('summary-savings-row');
+  const elSummarySavingsValue = document.getElementById('summary-savings-value');
+  const elSavingsStatusSlot = document.getElementById('savings-status-slot');
+  const elBreakdownList = document.getElementById('breakdown-list');
+
+  const elInputTakehome = document.getElementById('input-takehome');
+  const elErrorTakehome = document.getElementById('error-takehome');
+  const elRentLineList = document.getElementById('rent-line-list');
+
+  const elInputRent = document.getElementById('input-rent');
+  const elErrorRent = document.getElementById('error-rent');
+  const elInputMgmt = document.getElementById('input-mgmt');
+  const elErrorMgmt = document.getElementById('error-mgmt');
+  const elSelectMoveInDay = document.getElementById('select-movein-day');
+  const elMoveInNote = document.getElementById('movein-note');
+  const elInputKeyExchange = document.getElementById('input-key-exchange');
+  const elErrorKeyExchange = document.getElementById('error-key-exchange');
+
+  const elBrokerageFeeDisplay = document.getElementById('brokerage-fee-display');
+  const elBrokerageCalcNote = document.getElementById('brokerage-calc-note');
+  const elToggleDisinfection = document.getElementById('toggle-disinfection');
+  const elInputDisinfectionFee = document.getElementById('input-disinfection-fee');
+  const elToggleSupport24 = document.getElementById('toggle-support24');
+  const elInputSupport24Fee = document.getElementById('input-support24-fee');
+  const elTogglePestFire = document.getElementById('toggle-pestfire');
+  const elInputPestFireFee = document.getElementById('input-pestfire-fee');
+  const elFireInsDiff = document.getElementById('fire-ins-diff');
+  const elInputFireAgencyFee = document.getElementById('input-fire-agency-fee');
+  const elInputFireSelfFee = document.getElementById('input-fire-self-fee');
+
+  const elConfirmCountBadge = document.getElementById('confirm-count-badge');
+  const elConfirmEmptyNote = document.getElementById('confirm-empty-note');
+  const elConfirmActiveArea = document.getElementById('confirm-active-area');
+  const elConfirmMessageText = document.getElementById('confirm-message-text');
+  const elBtnCopyConfirm = document.getElementById('btn-copy-confirm');
+
+  const elPeakDiffBadge = document.getElementById('peak-diff-badge');
+  const elInputPeakMult = document.getElementById('input-peak-mult');
+  const elPeakMultValue = document.getElementById('peak-mult-value');
+  const elInputFurniture = document.getElementById('input-furniture');
+  const elErrorFurniture = document.getElementById('error-furniture');
+  const elInputSavings = document.getElementById('input-savings');
+  const elErrorSavings = document.getElementById('error-savings');
+
+  const elToggleSavePrefs = document.getElementById('toggle-save-prefs');
+  const elSavedRestoredBadge = document.getElementById('saved-restored-badge');
+  const elBtnResetAll = document.getElementById('btn-reset-all');
+
+  const elStickyBar = document.getElementById('mobile-sticky-bar');
+  const elStickyLabel = document.getElementById('sticky-bar-label');
+  const elStickyDiff = document.getElementById('sticky-bar-diff');
+  const elStickyAmount = document.getElementById('sticky-bar-amount');
+  const elStickyJump = document.getElementById('sticky-bar-jump');
+
+  const elToast = document.getElementById('toast');
+  const elToastMessage = document.getElementById('toast-message');
+  const elToastUndoBtn = document.getElementById('toast-undo-btn');
+
+  // --- Analytics helper ---
+  function pushEvent(name, params) {
+    if (Array.isArray(window.dataLayer)) {
+      window.dataLayer.push(Object.assign({ event: name }, params || {}));
+    }
+  }
+
+  // --- Safe DOM helpers ---
+  function clearChildren(node) {
+    while (node.firstChild) {
+      node.removeChild(node.firstChild);
+    }
+  }
+
+  function showToast(message, undoHandler) {
+    if (toastTimer) {
+      clearTimeout(toastTimer);
+      toastTimer = null;
+    }
+    elToastMessage.textContent = message;
+    if (typeof undoHandler === 'function') {
+      elToastUndoBtn.hidden = false;
+      elToastUndoBtn.onclick = function () {
+        undoHandler();
+        hideToast();
+      };
+    } else {
+      elToastUndoBtn.hidden = true;
+      elToastUndoBtn.onclick = null;
+    }
+    elToast.hidden = false;
+    toastTimer = setTimeout(hideToast, undoHandler ? 4500 : 2400);
+  }
+
+  function hideToast() {
+    elToast.hidden = true;
+    elToastUndoBtn.hidden = true;
+    elToastUndoBtn.onclick = null;
+    if (toastTimer) {
+      clearTimeout(toastTimer);
+      toastTimer = null;
+    }
+  }
+
+  function copyText(text, successMsg, copyType) {
+    if (!text) return;
+    function done() {
+      showToast(successMsg);
+      pushEvent('template_copy', { copy_type: copyType });
+    }
+    if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+      navigator.clipboard.writeText(text).then(done).catch(function () {
+        fallbackCopy(text, done);
+      });
+    } else {
+      fallbackCopy(text, done);
+    }
+  }
+
+  function fallbackCopy(text, onDone) {
+    const ta = document.createElement('textarea');
+    ta.value = text;
+    ta.setAttribute('readonly', '');
+    ta.className = 'sr-only';
+    document.body.appendChild(ta);
+    ta.select();
+    try {
+      document.execCommand('copy');
+      onDone();
+    } catch (_err) {
+      showToast('コピーに失敗しました。テキストを選択してコピーしてください。');
+    }
+    document.body.removeChild(ta);
+  }
+
+  function formatInputValue(num) {
+    if (num === null || num === undefined || !Number.isFinite(num)) return '';
+    return Math.round(num).toLocaleString('ja-JP');
+  }
+
+  function setFieldError(inputEl, errorEl, msg) {
+    if (!errorEl) return;
+    if (msg) {
+      errorEl.textContent = msg;
+      errorEl.hidden = false;
+      inputEl.classList.add('is-invalid');
+    } else {
+      errorEl.textContent = '';
+      errorEl.hidden = true;
+      inputEl.classList.remove('is-invalid');
+    }
+  }
+
+  // --- Storage (opt-in only, never store savings) ---
+  function loadSavedPrefs() {
+    try {
+      const raw = window.localStorage.getItem(C.STORAGE_KEY);
+      if (!raw) return null;
+      const parsed = JSON.parse(raw);
+      if (!parsed || typeof parsed !== 'object') return null;
+      const sanitized = Calc.sanitizeState(parsed);
+      sanitized.savings = null; // Never restore/store savings
+      return sanitized;
+    } catch (_err) {
+      return null;
+    }
+  }
+
+  function persistPrefs() {
+    if (!saveEnabled) return;
+    try {
+      const payload = Object.assign({}, state, { savings: null });
+      window.localStorage.setItem(C.STORAGE_KEY, JSON.stringify(payload));
+    } catch (_err) {
+      // Ignore storage quota / disabled errors
+    }
+  }
+
+  function clearSavedPrefs() {
+    try {
+      window.localStorage.removeItem(C.STORAGE_KEY);
+    } catch (_err) {
+      // Ignore
+    }
+  }
+
+  // --- Select all on focus (iOS Safari safe) ---
+  function attachNumericInput(inputEl, options) {
+    const opts = options || {};
+    inputEl.addEventListener('focus', function () {
+      const raw = inputEl.value.replace(/[,\s]/g, '');
+      inputEl.value = raw;
+      setTimeout(function () {
+        if (document.activeElement === inputEl && typeof inputEl.select === 'function') {
+          inputEl.select();
+        }
+      }, 0);
+    });
+
+    inputEl.addEventListener('input', function () {
+      if (opts.errorEl) {
+        setFieldError(inputEl, opts.errorEl, '');
+      }
+      const res = Calc.normalizeAmountInput(inputEl.value, {
+        allowEmpty: opts.allowEmpty,
+        allowManUnit: opts.allowManUnit,
+        max: opts.max,
+      });
+      if (res.ok) {
+        isExampleMode = false;
+        state[opts.key] = res.value;
+        persistPrefs();
+        render();
+      }
+    });
+
+    inputEl.addEventListener('blur', function () {
+      const res = Calc.normalizeAmountInput(inputEl.value, {
+        allowEmpty: opts.allowEmpty,
+        allowManUnit: opts.allowManUnit,
+        max: opts.max,
+      });
+      if (!res.ok) {
+        if (res.reason === 'max') {
+          setFieldError(inputEl, opts.errorEl, Calc.formatYen(res.max) + '以内で入力してください。');
+        } else {
+          setFieldError(inputEl, opts.errorEl, '有効な金額（半角・全角数字）を入力してください。');
+        }
+        inputEl.value = formatInputValue(state[opts.key]);
+        return;
+      }
+      setFieldError(inputEl, opts.errorEl, '');
+      state[opts.key] = res.value;
+      inputEl.value = res.value === null ? '' : formatInputValue(res.value);
+      persistPrefs();
+      render();
+    });
+  }
+
+  // --- Renderers ---
+  function populateMoveInSelect() {
+    clearChildren(elSelectMoveInDay);
+    for (let d = 1; d <= 31; d += 1) {
+      const opt = document.createElement('option');
+      opt.value = String(d);
+      opt.textContent = d + '日入居';
+      elSelectMoveInDay.appendChild(opt);
+    }
+    elSelectMoveInDay.value = String(state.moveInDay);
+  }
+
+  function renderRentLines(result) {
+    clearChildren(elRentLineList);
+    result.rentLines.forEach(function (line) {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'rent-line-btn';
+      btn.dataset.rentRatio = line.key;
+      if (state.rent === line.roundedThousand) {
+        btn.classList.add('is-active');
+      }
+
+      const ratioSpan = document.createElement('span');
+      ratioSpan.className = 'rent-line-ratio';
+      ratioSpan.textContent = line.percentLabel + ' ' + line.label;
+
+      const amtSpan = document.createElement('span');
+      amtSpan.className = 'rent-line-amount';
+      amtSpan.textContent = Calc.formatYen(line.roundedThousand);
+
+      const applySpan = document.createElement('span');
+      applySpan.className = 'rent-line-apply';
+      applySpan.textContent = state.rent === line.roundedThousand ? '反映中' : 'タップで反映';
+
+      btn.appendChild(ratioSpan);
+      btn.appendChild(amtSpan);
+      btn.appendChild(applySpan);
+
+      btn.addEventListener('click', function () {
+        isExampleMode = false;
+        state.rent = line.roundedThousand;
+        elInputRent.value = formatInputValue(state.rent);
+        setFieldError(elInputRent, elErrorRent, '');
+        persistPrefs();
+        render();
+        showToast('家賃を ' + Calc.formatYen(state.rent) + ' に反映しました');
+      });
+
+      elRentLineList.appendChild(btn);
+    });
+  }
+
+  function renderBreakdown(result) {
+    clearChildren(elBreakdownList);
+    const items = result.items;
+    const rows = [
+      { label: '日割り家賃（' + result.prorated.daysCharged + '日分）', val: items.proratedRent },
+      { label: '翌月前家賃（管理費込）', val: items.advanceRent },
+      { label: '敷金（' + state.depositMonths + 'ヶ月）', val: items.deposit },
+      { label: '礼金（' + state.keyMoneyMonths + 'ヶ月）', val: items.keyMoney },
+      { label: '初回保証料（' + Math.round(state.guaranteeRate * 100) + '%）', val: items.guaranteeFee },
+      { label: '鍵交換代', val: items.keyExchange },
+      { label: '仲介手数料（' + state.brokerageMonths + 'ヶ月）', val: items.brokerage },
+      { label: '室内消毒・抗菌施工', val: items.disinfection },
+      { label: '24時間安心サポート', val: items.support24 },
+      { label: '害虫駆除・簡易消火器等', val: items.pestFire },
+      { label: '火災保険', val: items.fireInsurance },
+      { label: '契約初期費用 小計', val: result.contractTotal, subtotal: true },
+      {
+        label:
+          '引越し代（' +
+          (state.season === 'peak' ? '繁忙期×' + state.peakMultiplier.toFixed(1) : '通常期') +
+          '・' +
+          result.movingVolumeLabel +
+          '）',
+        val: result.movingCost,
+      },
+      { label: '家具家電・新生活費', val: result.furnitureCost },
+    ];
+
+    rows.forEach(function (r) {
+      const div = document.createElement('div');
+      div.className = 'breakdown-row' + (r.subtotal ? ' is-subtotal' : '');
+      const dt = document.createElement('dt');
+      dt.textContent = r.label;
+      const dd = document.createElement('dd');
+      dd.textContent = Calc.formatYen(r.val);
+      div.appendChild(dt);
+      div.appendChild(dd);
+      elBreakdownList.appendChild(div);
+    });
+  }
+
+  function renderSavingsStatus(result) {
+    clearChildren(elSavingsStatusSlot);
+    if (result.savingsStatus === 'unset' || result.savingsStatus === 'safe') {
+      elSavingsStatusSlot.className = 'status-slot is-empty';
+      return;
+    }
+
+    elSavingsStatusSlot.className = 'status-slot';
+    const banner = document.createElement('div');
+    banner.className =
+      'status-banner ' + (result.savingsStatus === 'deficit' ? 'is-deficit' : 'is-caution');
+
+    const title = document.createElement('p');
+    title.className = 'status-banner-title';
+
+    const text = document.createElement('p');
+    text.className = 'status-banner-text';
+
+    if (result.savingsStatus === 'deficit') {
+      title.textContent = '予算を ' + Calc.formatYen(result.deficitAmount) + ' 下回っています';
+      text.textContent =
+        '初期費用に対して手元貯金が不足する見込みです。オプションの見直し、時期の調整、または不用品の整理もご検討ください。';
+    } else {
+      title.textContent =
+        '生活防衛費の目安（手取り3ヶ月分：約' + Calc.formatMan(result.livingDefenseThreshold) + '）をやや下回ります';
+      text.textContent =
+        '目安まであと ' + Calc.formatYen(result.defenseGap) + '。無理のない範囲で家賃ラインや家具予算の調整をおすすめします。';
+    }
+
+    const link = document.createElement('a');
+    link.href = '#furima-cross-sell';
+    link.className = 'status-banner-link';
+    link.textContent = '引越し前の断捨離ツールを見る ↓';
+
+    banner.appendChild(title);
+    banner.appendChild(text);
+    banner.appendChild(link);
+    elSavingsStatusSlot.appendChild(banner);
+  }
+
+  function syncButtonGroup(selector, dataAttr, currentValue) {
+    const buttons = document.querySelectorAll(selector);
+    buttons.forEach(function (btn) {
+      const val = btn.getAttribute(dataAttr);
+      const isMatch = String(val) === String(currentValue);
+      btn.classList.toggle('is-selected', isMatch);
+      btn.setAttribute('aria-pressed', isMatch ? 'true' : 'false');
+    });
+  }
+
+  function syncSwitch(btnEl, isOn, onLabel, offLabel, reviewedStyle) {
+    btnEl.setAttribute('aria-checked', isOn ? 'true' : 'false');
+    btnEl.textContent = isOn ? onLabel : offLabel;
+    btnEl.classList.toggle('is-on', isOn);
+    btnEl.classList.toggle('is-reviewed', !isOn && Boolean(reviewedStyle));
+  }
+
+  function updateStickyBar(result) {
+    if (!elStickyBar) return;
+    const isDeficit = result.savingsStatus === 'deficit';
+    elStickyBar.classList.toggle('is-deficit', isDeficit);
+    elStickyAmount.textContent = Calc.formatMan(result.grandTotal);
+    elStickyLabel.textContent = isDeficit ? '合計目安（予算不足あり）' : '合計目安';
+    if (result.contractSavings > 0) {
+      elStickyDiff.textContent = '（見直し −' + Calc.formatMan(result.contractSavings) + '）';
+    } else {
+      elStickyDiff.textContent = '';
+    }
+    elStickyJump.textContent = summaryAboveViewport ? '内訳 ↑' : '内訳 ↓';
+
+    const shouldHide = summaryVisible;
+    elStickyBar.classList.toggle('is-hidden', shouldHide);
+    elStickyBar.setAttribute('aria-hidden', shouldHide ? 'true' : 'false');
+    elStickyJump.tabIndex = shouldHide ? -1 : 0;
+  }
+
+  function render() {
+    const result = Calc.calculateAll(state);
+
+    // Example badge
+    elExampleBadge.hidden = !isExampleMode;
+
+    // Summary hero
+    elGrandTotalMan.textContent = Calc.formatMan(result.grandTotal);
+    elGrandTotalYen.textContent = Calc.formatYen(result.grandTotal);
+    elBreakdownLine.textContent =
+      '契約 ' +
+      (result.contractTotal / 10000).toFixed(1) +
+      '万 / 引越し ' +
+      (result.movingCost / 10000).toFixed(1) +
+      '万 / 家具家電 ' +
+      (result.furnitureCost / 10000).toFixed(1) +
+      '万';
+
+    if (result.contractSavings > 0) {
+      elSavingDiffChip.className = 'saving-diff-chip is-saving';
+      elSavingDiffChip.textContent =
+        '見直し可能額：標準より −' +
+        Calc.formatMan(result.contractSavings) +
+        '（−' +
+        Calc.formatYen(result.contractSavings) +
+        '）';
+    } else {
+      elSavingDiffChip.className = 'saving-diff-chip is-neutral';
+      elSavingDiffChip.textContent = '標準見積もりベース（見直し0項目）';
+    }
+
+    if (result.remainingSavings !== null) {
+      elSummarySavingsRow.hidden = false;
+      elSummarySavingsValue.textContent = Calc.formatMan(result.remainingSavings);
+      elSummarySavingsValue.className =
+        'summary-savings-value' +
+        (result.savingsStatus === 'deficit'
+          ? ' is-deficit'
+          : result.savingsStatus === 'caution'
+            ? ' is-caution'
+            : '');
+    } else {
+      elSummarySavingsRow.hidden = true;
+    }
+
+    renderSavingsStatus(result);
+    renderBreakdown(result);
+    renderRentLines(result);
+
+    // Step 2 dynamic notes
+    if (result.prorated.daysCharged === 0) {
+      elMoveInNote.textContent = '1日入居：日割り 0円 ＋ 翌月前家賃 ' + Calc.formatYen(result.prorated.advanceRent);
+    } else {
+      elMoveInNote.textContent =
+        state.moveInDay +
+        '日入居：日割り ' +
+        Calc.formatYen(result.prorated.proratedRent) +
+        '（' +
+        result.prorated.daysCharged +
+        '日分）＋ 翌月前家賃';
+    }
+
+    elBrokerageFeeDisplay.textContent = Calc.formatYen(result.items.brokerage);
+    elBrokerageCalcNote.textContent =
+      '算出式：家賃 ' +
+      Calc.formatYen(state.rent) +
+      ' × ' +
+      state.brokerageMonths +
+      ' ＝ ' +
+      Calc.formatYen(result.items.brokerage);
+    elFireInsDiff.textContent = Calc.formatYen(result.items.fireInsurance);
+
+    // Sync selection buttons
+    syncButtonGroup('[data-takehome-preset]', 'data-takehome-preset', state.takehome);
+    syncButtonGroup('[data-deposit-months]', 'data-deposit-months', state.depositMonths);
+    syncButtonGroup('[data-keymoney-months]', 'data-keymoney-months', state.keyMoneyMonths);
+    syncButtonGroup('[data-guarantee-rate]', 'data-guarantee-rate', state.guaranteeRate);
+    syncButtonGroup('[data-brokerage-months]', 'data-brokerage-months', state.brokerageMonths);
+    syncButtonGroup('[data-fire-ins]', 'data-fire-ins', state.fireInsurance);
+    syncButtonGroup('[data-season]', 'data-season', state.season);
+    syncButtonGroup('[data-volume]', 'data-volume', state.volume);
+    syncButtonGroup('[data-furniture-preset]', 'data-furniture-preset', state.furnitureCost);
+
+    syncSwitch(elToggleDisinfection, state.disinfection, 'あり', '外す', true);
+    syncSwitch(elToggleSupport24, state.support24, 'あり', '外す', true);
+    syncSwitch(elTogglePestFire, state.pestFire, 'あり', '外す', true);
+    syncSwitch(elToggleSavePrefs, saveEnabled, 'ON', 'OFF', false);
+
+    // Confirm message
+    const reviewCount = result.reviewedItems.length;
+    elConfirmCountBadge.textContent = '見直し ' + reviewCount + '件';
+    if (reviewCount === 0) {
+      elConfirmEmptyNote.hidden = false;
+      elConfirmActiveArea.hidden = true;
+      elConfirmMessageText.value = '';
+    } else {
+      elConfirmEmptyNote.hidden = true;
+      elConfirmActiveArea.hidden = false;
+      elConfirmMessageText.value = Calc.generateConfirmMessage(state, result);
+    }
+
+    // Moving peak badge
+    elPeakMultValue.textContent = state.peakMultiplier.toFixed(1) + '倍';
+    elInputPeakMult.value = String(state.peakMultiplier);
+    if (state.season === 'peak') {
+      elPeakDiffBadge.textContent =
+        '通常期との差額：+' +
+        Calc.formatYen(result.movingPeakDiff) +
+        '（×' +
+        state.peakMultiplier.toFixed(1) +
+        '倍）';
+    } else {
+      elPeakDiffBadge.textContent =
+        '3月繁忙期だと通常期比 +' +
+        Calc.formatYen(result.movingPeakDiff) +
+        '（×' +
+        state.peakMultiplier.toFixed(1) +
+        '倍目安）';
+    }
+
+    updateStickyBar(result);
+
+    const calcKey = state.season + ':' + result.rentBand;
+    if (lastCalcBand !== null && lastCalcBand !== calcKey) {
+      pushEvent('cost_calculate', { season_type: state.season, rent_band: result.rentBand });
+    }
+    lastCalcBand = calcKey;
+  }
+
+  function syncInputsFromState() {
+    elInputTakehome.value = formatInputValue(state.takehome);
+    elInputRent.value = formatInputValue(state.rent);
+    elInputMgmt.value = formatInputValue(state.mgmtFee);
+    elSelectMoveInDay.value = String(state.moveInDay);
+    elInputKeyExchange.value = formatInputValue(state.keyExchangeFee);
+    elInputDisinfectionFee.value = formatInputValue(state.disinfectionFee);
+    elInputSupport24Fee.value = formatInputValue(state.support24Fee);
+    elInputPestFireFee.value = formatInputValue(state.pestFireFee);
+    elInputFireAgencyFee.value = formatInputValue(state.fireInsuranceAgencyFee);
+    elInputFireSelfFee.value = formatInputValue(state.fireInsuranceSelfFee);
+    elInputPeakMult.value = String(state.peakMultiplier);
+    elInputFurniture.value = formatInputValue(state.furnitureCost);
+    elInputSavings.value = state.savings === null ? '' : formatInputValue(state.savings);
+  }
+
+  // --- Bind Events ---
+  function bindChipGroup(selector, dataAttr, stateKey, parseFn, afterFn) {
+    document.querySelectorAll(selector).forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        isExampleMode = false;
+        const raw = btn.getAttribute(dataAttr);
+        state[stateKey] = parseFn ? parseFn(raw) : raw;
+        if (afterFn) afterFn(state[stateKey]);
+        persistPrefs();
+        render();
+      });
+    });
+  }
+
+  function bindEvents() {
+    attachNumericInput(elInputTakehome, {
+      key: 'takehome',
+      allowManUnit: true,
+      max: C.LIMITS.takehomeMax,
+      errorEl: elErrorTakehome,
+    });
+    attachNumericInput(elInputRent, {
+      key: 'rent',
+      max: C.LIMITS.rentMax,
+      errorEl: elErrorRent,
+    });
+    attachNumericInput(elInputMgmt, {
+      key: 'mgmtFee',
+      max: C.LIMITS.mgmtFeeMax,
+      errorEl: elErrorMgmt,
+    });
+    attachNumericInput(elInputKeyExchange, {
+      key: 'keyExchangeFee',
+      max: C.LIMITS.feeMax,
+      errorEl: elErrorKeyExchange,
+    });
+    attachNumericInput(elInputDisinfectionFee, {
+      key: 'disinfectionFee',
+      max: C.LIMITS.feeMax,
+    });
+    attachNumericInput(elInputSupport24Fee, {
+      key: 'support24Fee',
+      max: C.LIMITS.feeMax,
+    });
+    attachNumericInput(elInputPestFireFee, {
+      key: 'pestFireFee',
+      max: C.LIMITS.feeMax,
+    });
+    attachNumericInput(elInputFireAgencyFee, {
+      key: 'fireInsuranceAgencyFee',
+      max: C.LIMITS.feeMax,
+    });
+    attachNumericInput(elInputFireSelfFee, {
+      key: 'fireInsuranceSelfFee',
+      max: C.LIMITS.feeMax,
+    });
+    attachNumericInput(elInputFurniture, {
+      key: 'furnitureCost',
+      max: C.LIMITS.furnitureMax,
+      errorEl: elErrorFurniture,
+    });
+    attachNumericInput(elInputSavings, {
+      key: 'savings',
+      allowEmpty: true,
+      allowManUnit: true,
+      max: C.LIMITS.savingsMax,
+      errorEl: elErrorSavings,
+    });
+
+    elSelectMoveInDay.addEventListener('change', function () {
+      isExampleMode = false;
+      state.moveInDay = Number(elSelectMoveInDay.value) || 1;
+      persistPrefs();
+      render();
+    });
+
+    bindChipGroup('[data-takehome-preset]', 'data-takehome-preset', 'takehome', Number, function (v) {
+      elInputTakehome.value = formatInputValue(v);
+      setFieldError(elInputTakehome, elErrorTakehome, '');
+    });
+    bindChipGroup('[data-deposit-months]', 'data-deposit-months', 'depositMonths', Number);
+    bindChipGroup('[data-keymoney-months]', 'data-keymoney-months', 'keyMoneyMonths', Number);
+    bindChipGroup('[data-guarantee-rate]', 'data-guarantee-rate', 'guaranteeRate', Number);
+    bindChipGroup(
+      '[data-brokerage-months]',
+      'data-brokerage-months',
+      'brokerageMonths',
+      Number,
+      function (v) {
+        pushEvent('option_toggle', { option_name: 'brokerage', enabled: v >= 1.1 });
+      }
+    );
+    bindChipGroup('[data-fire-ins]', 'data-fire-ins', 'fireInsurance', String, function (v) {
+      pushEvent('option_toggle', { option_name: 'fire_insurance_agency', enabled: v === 'agency' });
+    });
+    bindChipGroup('[data-season]', 'data-season', 'season', String);
+    bindChipGroup('[data-volume]', 'data-volume', 'volume', String);
+    bindChipGroup('[data-furniture-preset]', 'data-furniture-preset', 'furnitureCost', Number, function (v) {
+      elInputFurniture.value = formatInputValue(v);
+      setFieldError(elInputFurniture, elErrorFurniture, '');
+    });
+
+    [elToggleDisinfection, elToggleSupport24, elTogglePestFire].forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        const key = btn.getAttribute('data-option');
+        isExampleMode = false;
+        state[key] = !state[key];
+        pushEvent('option_toggle', { option_name: key, enabled: state[key] });
+        persistPrefs();
+        render();
+      });
+    });
+
+    elInputPeakMult.addEventListener('input', function () {
+      isExampleMode = false;
+      state.peakMultiplier = Math.round(Number(elInputPeakMult.value) * 10) / 10;
+      if (state.season !== 'peak') {
+        state.season = 'peak';
+      }
+      persistPrefs();
+      render();
+    });
+
+    elToggleSavePrefs.addEventListener('click', function () {
+      saveEnabled = !saveEnabled;
+      if (saveEnabled) {
+        persistPrefs();
+        showToast('この端末内に現在の条件を保存しました（貯金額は保存対象外）');
+      } else {
+        clearSavedPrefs();
+        elSavedRestoredBadge.hidden = true;
+        showToast('保存した条件を削除しました');
+      }
+      render();
+    });
+
+    elBtnShareSummary.addEventListener('click', function () {
+      const result = Calc.calculateAll(state);
+      const summaryText = Calc.generateShareSummary(state, result);
+      copyText(summaryText, '試算サマリーをコピーしました', 'share_summary');
+    });
+
+    elBtnCopyConfirm.addEventListener('click', function () {
+      copyText(elConfirmMessageText.value, '確認メッセージをコピーしました', 'confirm_message');
+    });
+
+    elBtnResetAll.addEventListener('click', function () {
+      lastSnapshot = { state: Object.assign({}, state), isExampleMode: isExampleMode };
+      state = Object.assign({}, C.DEFAULTS);
+      isExampleMode = true;
+      elSavedRestoredBadge.hidden = true;
+      syncInputsFromState();
+      persistPrefs();
+      render();
+      showToast('条件を初期値に戻しました', function () {
+        if (lastSnapshot) {
+          state = lastSnapshot.state;
+          isExampleMode = lastSnapshot.isExampleMode;
+          lastSnapshot = null;
+          syncInputsFromState();
+          persistPrefs();
+          render();
+          showToast('元に戻しました');
+        }
+      });
+    });
+
+    elStickyJump.addEventListener('click', function () {
+      const reduceMotion =
+        window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      elSummaryCard.scrollIntoView({ behavior: reduceMotion ? 'auto' : 'smooth', block: 'start' });
+      elSummaryHeading.focus({ preventScroll: true });
+    });
+
+    // Accessible FAQ accordion
+    document.querySelectorAll('.faq-trigger').forEach(function (trigger) {
+      trigger.addEventListener('click', function () {
+        const panelId = trigger.getAttribute('aria-controls');
+        const panel = document.getElementById(panelId);
+        if (!panel) return;
+        const expanded = trigger.getAttribute('aria-expanded') === 'true';
+        trigger.setAttribute('aria-expanded', expanded ? 'false' : 'true');
+        if (expanded) {
+          panel.setAttribute('hidden', 'until-found');
+        } else {
+          panel.removeAttribute('hidden');
+        }
+      });
+    });
+
+    // Outbound PR click tracking
+    document.querySelectorAll('[data-pr-item]').forEach(function (link) {
+      link.addEventListener('click', function () {
+        pushEvent('outbound_pr_click', {
+          pr_item: link.getAttribute('data-pr-item'),
+          pr_store: link.getAttribute('data-pr-store'),
+        });
+      });
+    });
+  }
+
+  function observeSummaryCard() {
+    if (!elStickyBar || !elSummaryCard || typeof IntersectionObserver !== 'function') return;
+    const observer = new IntersectionObserver(
+      function (entries) {
+        entries.forEach(function (entry) {
+          summaryVisible = Boolean(entry.isIntersecting);
+          summaryAboveViewport =
+            !entry.isIntersecting &&
+            Boolean(entry.boundingClientRect && entry.boundingClientRect.top < 0);
+          const result = Calc.calculateAll(state);
+          updateStickyBar(result);
+        });
+      },
+      { threshold: 0.05 }
+    );
+    observer.observe(elSummaryCard);
+  }
+
+  function init() {
+    populateMoveInSelect();
+
+    const saved = loadSavedPrefs();
+    if (saved) {
+      state = saved;
+      saveEnabled = true;
+      isExampleMode = false;
+      elSavedRestoredBadge.hidden = false;
+    }
+
+    const urlResult = Calc.parseUrlParams(window.location.search);
+    if (urlResult.applied) {
+      state = Calc.sanitizeState(Object.assign({}, state, urlResult.overrides));
+      isExampleMode = false;
+    }
+
+    syncInputsFromState();
+    bindEvents();
+    render();
+    observeSummaryCard();
+  }
+
+  init();
+})();
