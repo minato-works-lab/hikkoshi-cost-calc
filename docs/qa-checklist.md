@@ -14,13 +14,16 @@
 - [ ] 任意オプション見直し切替で、見直し可能額・確認メッセージ・追従バーが即時更新されること
 - [ ] 3月繁忙期切替・スライダー操作で通常期差額バッジと総額が更新されること
 - [ ] 貯金不足値入力時に煽らないトーンで不足額とフリマ3部作導線が出ること
-- [ ] `?rent=65000&takehome=250000&season=peak` で初期値が上書きされ `入力例` が非表示になること
+- [ ] `?rent=65000&season=peak` で初期値が上書きされ `入力例` が非表示になり、アドレスバーのクエリが除去されること（`?takehome=250000` は無視されること）
+- [ ] 条件保存ONの状態で URL パラメータ付きアクセスをした際、保存条件が上書きされず「URLの条件を一時反映中（保存条件は未変更）」と「保存条件に戻す」が表示されること
 - [ ] デスクトップ `1280×800` でヘッダーと左サマリーカラムが追従し、2カラムが綺麗に収まること
 - [ ] コンソールエラー・CSP違反エラー・404が `0件` であること
 
 ## 3. セキュリティ・公開要件
 - [ ] `innerHTML` / `eval` / `new Function` / インライン `style=""` 不使用
+- [ ] `<meta>` CSP・`referrer`（`strict-origin`）が全 `<script>` より前に配置され、`script-src-attr 'none'` を含むこと
 - [ ] GTM（`GTM-KCWZ9M5N`）・GSC・AdSense・CSP・canonical・OGP・JSON-LD（FAQ 6問）が設定済みであること
+- [ ] 全 `target="_blank"` リンクに `noopener` / `noreferrer` が付与されていること
 - [ ] PR表記および `rel="noopener noreferrer sponsored"` が維持されていること
 - [ ] 運営表記（`Minato Works（ミナト）` / `minato.works.lab@gmail.com`）と `privacy.html` リンクがあること
-- [ ] 本番公開後にポータル・ルート `sitemap.xml` を別PRで更新予定であること
+- [ ] 本番公開後にポータル・`privacy.html`（第3項 URLパラメータ/AdSense追記）・ルート `sitemap.xml` を別PRで更新予定であること

@@ -35,6 +35,10 @@
         : { ok: false, value: null, reason: 'empty' };
     }
 
+    if (String(raw).length > 32) {
+      return { ok: false, value: null, reason: 'invalid' };
+    }
+
     const cleaned = toHalfWidth(raw)
       .replace(/[,\s\u3000]/g, '')
       .replace(/円$/g, '');
@@ -110,23 +114,35 @@
       clampNumber(src.moveInDay, C.LIMITS.moveInDayMin, C.LIMITS.moveInDayMax, d.moveInDay)
     );
 
-    const depositMonths = C.MONTH_OPTIONS.includes(Number(src.depositMonths))
-      ? Number(src.depositMonths)
-      : d.depositMonths;
+    const depositMonths =
+      typeof src.depositMonths === 'number' &&
+      Number.isFinite(src.depositMonths) &&
+      C.MONTH_OPTIONS.includes(src.depositMonths)
+        ? src.depositMonths
+        : d.depositMonths;
 
-    const keyMoneyMonths = C.MONTH_OPTIONS.includes(Number(src.keyMoneyMonths))
-      ? Number(src.keyMoneyMonths)
-      : d.keyMoneyMonths;
+    const keyMoneyMonths =
+      typeof src.keyMoneyMonths === 'number' &&
+      Number.isFinite(src.keyMoneyMonths) &&
+      C.MONTH_OPTIONS.includes(src.keyMoneyMonths)
+        ? src.keyMoneyMonths
+        : d.keyMoneyMonths;
 
     const validGuarantee = C.GUARANTEE_OPTIONS.map((o) => o.value);
-    const guaranteeRate = validGuarantee.includes(Number(src.guaranteeRate))
-      ? Number(src.guaranteeRate)
-      : d.guaranteeRate;
+    const guaranteeRate =
+      typeof src.guaranteeRate === 'number' &&
+      Number.isFinite(src.guaranteeRate) &&
+      validGuarantee.includes(src.guaranteeRate)
+        ? src.guaranteeRate
+        : d.guaranteeRate;
 
     const validBrokerage = C.BROKERAGE_OPTIONS.map((o) => o.value);
-    const brokerageMonths = validBrokerage.includes(Number(src.brokerageMonths))
-      ? Number(src.brokerageMonths)
-      : d.brokerageMonths;
+    const brokerageMonths =
+      typeof src.brokerageMonths === 'number' &&
+      Number.isFinite(src.brokerageMonths) &&
+      validBrokerage.includes(src.brokerageMonths)
+        ? src.brokerageMonths
+        : d.brokerageMonths;
 
     const keyExchangeFee =
       typeof src.keyExchangeFee === 'number' &&
@@ -514,12 +530,16 @@
     ].join('\n');
   }
 
+  // NOTE: `takehome` (手取り月収) is intentionally NOT accepted as a URL query parameter.
+  // Passing personal income in query strings exposes it to GTM/GA4 page_location,
+  // AdSense ad request URLs, Referer headers on same-origin navigation, and browser history.
+  // Only non-identifying preset hints (`rent`, `season`) are accepted.
   function parseUrlParams(search) {
     if (!search || typeof search !== 'string') {
       return { overrides: {}, applied: false };
     }
     const qs = search.startsWith('?') ? search.slice(1) : search;
-    if (!qs) {
+    if (!qs || qs.length > 256) {
       return { overrides: {}, applied: false };
     }
 
@@ -529,19 +549,17 @@
 
     const rentParam = params.get('rent');
     if (rentParam !== null) {
-      const parsed = normalizeAmountInput(rentParam, { max: C.LIMITS.rentMax });
-      if (parsed.ok && parsed.value > 0) {
-        overrides.rent = parsed.value;
-        applied = true;
-      }
-    }
-
-    const takehomeParam = params.get('takehome');
-    if (takehomeParam !== null) {
-      const parsed = normalizeAmountInput(takehomeParam, { max: C.LIMITS.takehomeMax });
-      if (parsed.ok && parsed.value > 0) {
-        overrides.takehome = parsed.value;
-        applied = true;
+      const rentNormalized = toHalfWidth(rentParam).replace(/[,\s\u3000]/g, '').replace(/円$/g, '');
+      if (rentNormalized.length <= 16 && /^\d+$/.test(rentNormalized)) {
+        const rentValue = Number(rentNormalized);
+        if (
+          Number.isSafeInteger(rentValue) &&
+          rentValue >= 10000 &&
+          rentValue <= C.LIMITS.rentMax
+        ) {
+          overrides.rent = rentValue;
+          applied = true;
+        }
       }
     }
 

@@ -10,6 +10,8 @@
   let state = Object.assign({}, C.DEFAULTS);
   let isExampleMode = true;
   let saveEnabled = false;
+  let isUrlTempMode = false;
+  let savedPrefsBackup = null;
   let lastSnapshot = null;
   let toastTimer = null;
   let summaryVisible = true;
@@ -20,6 +22,9 @@
   const elSummaryCard = document.getElementById('summary-card');
   const elSummaryHeading = document.getElementById('summary-heading');
   const elExampleBadge = document.getElementById('example-badge');
+  const elUrlOverrideBar = document.getElementById('url-override-bar');
+  const elUrlOverrideText = document.getElementById('url-override-text');
+  const elBtnRestoreSaved = document.getElementById('btn-restore-saved');
   const elBtnShareSummary = document.getElementById('btn-share-summary');
   const elGrandTotalMan = document.getElementById('grand-total-man');
   const elGrandTotalYen = document.getElementById('grand-total-yen');
@@ -150,8 +155,12 @@
     document.body.appendChild(ta);
     ta.select();
     try {
-      document.execCommand('copy');
-      onDone();
+      const copied = document.execCommand('copy');
+      if (copied) {
+        onDone();
+      } else {
+        showToast('コピーに失敗しました。テキストを選択してコピーしてください。');
+      }
     } catch (_err) {
       showToast('コピーに失敗しました。テキストを選択してコピーしてください。');
     }
@@ -192,7 +201,7 @@
   }
 
   function persistPrefs() {
-    if (!saveEnabled) return;
+    if (!saveEnabled || isUrlTempMode) return;
     try {
       const payload = Object.assign({}, state, { savings: null });
       window.localStorage.setItem(C.STORAGE_KEY, JSON.stringify(payload));
@@ -592,6 +601,27 @@
   }
 
   function bindEvents() {
+    const elForm = document.getElementById('hikkoshi-form');
+    if (elForm) {
+      elForm.addEventListener('submit', function (e) {
+        e.preventDefault();
+      });
+    }
+
+    if (elBtnRestoreSaved) {
+      elBtnRestoreSaved.addEventListener('click', function () {
+        if (!savedPrefsBackup) return;
+        state = Object.assign({}, savedPrefsBackup);
+        isUrlTempMode = false;
+        isExampleMode = false;
+        elUrlOverrideBar.hidden = true;
+        elSavedRestoredBadge.hidden = false;
+        syncInputsFromState();
+        render();
+        showToast('保存していた条件に戻しました');
+      });
+    }
+
     attachNumericInput(elInputTakehome, {
       key: 'takehome',
       allowManUnit: true,
@@ -701,11 +731,32 @@
     });
 
     elToggleSavePrefs.addEventListener('click', function () {
+      if (isUrlTempMode) {
+        isUrlTempMode = false;
+        elUrlOverrideBar.hidden = true;
+        if (!saveEnabled) {
+          saveEnabled = true;
+          savedPrefsBackup = Object.assign({}, state, { savings: null });
+          persistPrefs();
+          elSavedRestoredBadge.hidden = false;
+          showToast('この端末内に現在の条件を保存しました（貯金額は保存対象外）');
+        } else {
+          savedPrefsBackup = Object.assign({}, state, { savings: null });
+          persistPrefs();
+          elSavedRestoredBadge.hidden = false;
+          showToast('現在の表示条件で保存内容を更新しました');
+        }
+        render();
+        return;
+      }
+
       saveEnabled = !saveEnabled;
       if (saveEnabled) {
+        savedPrefsBackup = Object.assign({}, state, { savings: null });
         persistPrefs();
         showToast('この端末内に現在の条件を保存しました（貯金額は保存対象外）');
       } else {
+        savedPrefsBackup = null;
         clearSavedPrefs();
         elSavedRestoredBadge.hidden = true;
         showToast('保存した条件を削除しました');
@@ -727,6 +778,8 @@
       lastSnapshot = { state: Object.assign({}, state), isExampleMode: isExampleMode };
       state = Object.assign({}, C.DEFAULTS);
       isExampleMode = true;
+      isUrlTempMode = false;
+      elUrlOverrideBar.hidden = true;
       elSavedRestoredBadge.hidden = true;
       syncInputsFromState();
       persistPrefs();
@@ -804,13 +857,34 @@
       state = saved;
       saveEnabled = true;
       isExampleMode = false;
-      elSavedRestoredBadge.hidden = false;
+      savedPrefsBackup = Object.assign({}, saved);
     }
 
     const urlResult = Calc.parseUrlParams(window.location.search);
     if (urlResult.applied) {
       state = Calc.sanitizeState(Object.assign({}, state, urlResult.overrides));
       isExampleMode = false;
+      isUrlTempMode = true;
+      elSavedRestoredBadge.hidden = true;
+      if (elUrlOverrideBar) {
+        elUrlOverrideBar.hidden = false;
+        if (savedPrefsBackup) {
+          elUrlOverrideText.textContent = 'URLの条件を一時反映中（保存条件は未変更）';
+          elBtnRestoreSaved.hidden = false;
+        } else {
+          elUrlOverrideText.textContent = 'URLの条件を反映中';
+          elBtnRestoreSaved.hidden = true;
+        }
+      }
+      try {
+        if (window.history && typeof window.history.replaceState === 'function') {
+          window.history.replaceState(null, '', window.location.pathname + window.location.hash);
+        }
+      } catch (_err) {
+        // Ignore history restrictions
+      }
+    } else if (saved) {
+      elSavedRestoredBadge.hidden = false;
     }
 
     syncInputsFromState();

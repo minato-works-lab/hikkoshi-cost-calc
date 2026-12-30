@@ -1,6 +1,11 @@
 <!DOCTYPE html>
 <html lang="ja">
 <head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="google-site-verification" content="q5-9e9ZIeL9qII5chOtDqOf5WzGTGsuzAVTVW-B_Khg" />
+  <meta name="referrer" content="strict-origin" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://www.googletagmanager.com https://pagead2.googlesyndication.com https://adservice.google.com https://tpc.googlesyndication.com https://ep2.adtrafficquality.google; script-src-attr 'none'; style-src 'self'; img-src 'self' data: https://www.google-analytics.com https://*.google-analytics.com https://www.googletagmanager.com https://pagead2.googlesyndication.com https://googleads.g.doubleclick.net https://tpc.googlesyndication.com https://ep1.adtrafficquality.google https://csi.gstatic.com; connect-src 'self' https://www.google-analytics.com https://*.google-analytics.com https://*.analytics.google.com https://www.googletagmanager.com https://pagead2.googlesyndication.com https://googleads.g.doubleclick.net https://ep1.adtrafficquality.google https://ep2.adtrafficquality.google https://csi.gstatic.com; frame-src https://www.googletagmanager.com https://googleads.g.doubleclick.net https://tpc.googlesyndication.com https://www.google.com https://ep2.adtrafficquality.google; object-src 'none'; base-uri 'self'; form-action 'none';" />
   <script async src="https://www.googletagmanager.com/gtm.js?id=GTM-KCWZ9M5N"></script>
   <script>
     window.dataLayer = window.dataLayer || [];
@@ -8,11 +13,6 @@
     gtag('js', new Date());
   </script>
   <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-8892239425269161" crossorigin="anonymous"></script>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-  <meta name="google-site-verification" content="q5-9e9ZIeL9qII5chOtDqOf5WzGTGsuzAVTVW-B_Khg" />
-  <meta name="referrer" content="strict-origin-when-cross-origin" />
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://www.googletagmanager.com https://pagead2.googlesyndication.com https://adservice.google.com https://tpc.googlesyndication.com https://ep2.adtrafficquality.google; style-src 'self'; img-src 'self' data: https://hbb.afl.rakuten.co.jp https://thumbnail.image.rakuten.co.jp https://www.google-analytics.com https://*.google-analytics.com https://www.googletagmanager.com https://pagead2.googlesyndication.com https://googleads.g.doubleclick.net https://tpc.googlesyndication.com https://ep1.adtrafficquality.google https://csi.gstatic.com; connect-src 'self' https://www.google-analytics.com https://*.google-analytics.com https://*.analytics.google.com https://www.googletagmanager.com https://pagead2.googlesyndication.com https://googleads.g.doubleclick.net https://ep1.adtrafficquality.google https://ep2.adtrafficquality.google https://csi.gstatic.com; frame-src https://www.googletagmanager.com https://googleads.g.doubleclick.net https://tpc.googlesyndication.com https://www.google.com https://ep2.adtrafficquality.google; object-src 'none'; base-uri 'self'; form-action 'none';" />
   <title>引越し・新生活 初期費用＆家賃ライン逆算シミュレーター【無料】賃貸見積もり見直し診断</title>
   <meta name="description" content="手取り月収からの適正家賃逆算、賃貸契約の初期費用と任意オプション（仲介手数料・消毒・24時間サポート等）の見直し診断、3月繁忙期の引越し相場差、引越し後の貯金残高を一括試算。確認メッセージもワンタップコピーできる無料ツール。" />
   <link rel="canonical" href="https://minato-works-lab.github.io/hikkoshi-cost-calc/" />
@@ -151,6 +151,11 @@
             <button type="button" id="btn-share-summary" class="copy-outline-btn">結果をコピー</button>
           </div>
 
+          <div id="url-override-bar" class="url-override-bar" role="status" hidden>
+            <span id="url-override-text">URLの条件を一時反映中（保存条件は未変更）</span>
+            <button type="button" id="btn-restore-saved" class="url-override-restore-btn" hidden>保存条件に戻す</button>
+          </div>
+
           <div class="summary-hero-row">
             <span id="grand-total-man" class="hero-amount">61.0万円</span>
             <span id="grand-total-yen" class="hero-amount-yen">610,000円</span>
@@ -183,7 +188,7 @@
         <!-- Desktop-only quick context card -->
         <div class="desktop-aside-note">
           <p class="aside-note-title">計算・プライバシーについて</p>
-          <p class="aside-note-text">計算処理はブラウザ内で行われ、入力金額はサーバーへ送信されません。詳しくは<a href="https://minato-works-lab.github.io/privacy.html" class="inline-link">プライバシーポリシー</a>をご確認ください。</p>
+          <p class="aside-note-text">計算処理はブラウザ内で行われ、入力金額は独自サーバーへ送信されません。URLパラメータ付きリンク利用時の扱いを含む詳細は<a href="https://minato-works-lab.github.io/privacy.html" class="inline-link">プライバシーポリシー</a>をご確認ください。</p>
         </div>
       </aside>
 
@@ -561,7 +566,7 @@
             <div class="prefs-row">
               <div class="prefs-text">
                 <label for="toggle-save-prefs" class="prefs-title">この条件をこの端末内に保存する</label>
-                <span class="field-hint">※初期OFF。保存先はこの端末のブラウザ内のみ（OFFで即削除・貯金額は保存しません）。</span>
+                <span class="field-hint">※初期OFF。保存先はこの端末のブラウザ内のみ（OFFで即削除・貯金額は保存対象外／手取り・家賃等の条件のみ保存）。</span>
                 <span id="saved-restored-badge" class="saved-restored-badge" hidden>保存した条件を反映中</span>
               </div>
               <button type="button" id="toggle-save-prefs" class="switch-btn" role="switch" aria-checked="false">OFF</button>

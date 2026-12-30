@@ -30,10 +30,11 @@ describe('normalizeAmountInput', () => {
     assert.equal(Calc.normalizeAmountInput('250000', { allowManUnit: true }).value, 250000);
   });
 
-  it('rejects negative, scientific notation, invalid strings, and out-of-range values', () => {
+  it('rejects negative, scientific notation, invalid strings, overly long inputs, and out-of-range values', () => {
     assert.equal(Calc.normalizeAmountInput('-1000').ok, false);
     assert.equal(Calc.normalizeAmountInput('1e5').ok, false);
     assert.equal(Calc.normalizeAmountInput('abc').ok, false);
+    assert.equal(Calc.normalizeAmountInput('0'.repeat(33) + '1').ok, false);
     assert.equal(Calc.normalizeAmountInput('999999999', { max: 2000000 }).ok, false);
   });
 
@@ -166,20 +167,62 @@ describe('confirm message & share summary safety', () => {
 });
 
 describe('URL parameter parsing & sanitization', () => {
-  it('accepts valid rent, takehome, and season parameters', () => {
-    const res = Calc.parseUrlParams('?rent=65000&takehome=250000&season=peak');
+  it('accepts valid rent and season parameters while ignoring deprecated takehome', () => {
+    const res = Calc.parseUrlParams('?rent=65000&season=peak');
     assert.equal(res.applied, true);
     assert.deepEqual(res.overrides, {
       rent: 65000,
-      takehome: 250000,
       season: 'peak',
+    });
+
+    const withTakehome = Calc.parseUrlParams('?rent=65000&takehome=250000&season=peak');
+    assert.equal(withTakehome.applied, true);
+    assert.deepEqual(withTakehome.overrides, {
+      rent: 65000,
+      season: 'peak',
+    });
+    assert.equal('takehome' in withTakehome.overrides, false);
+
+    const onlyTakehome = Calc.parseUrlParams('?takehome=250000');
+    assert.equal(onlyTakehome.applied, false);
+    assert.deepEqual(onlyTakehome.overrides, {});
+  });
+
+  it('ignores invalid, out-of-range, fractional, prototype, or overly long URL parameters', () => {
+    assert.deepEqual(Calc.parseUrlParams('?rent=-500&takehome=abc&season=invalid'), {
+      overrides: {},
+      applied: false,
+    });
+    assert.deepEqual(Calc.parseUrlParams('?rent=0.5'), { overrides: {}, applied: false });
+    assert.deepEqual(Calc.parseUrlParams('?rent=9999'), { overrides: {}, applied: false });
+    assert.deepEqual(Calc.parseUrlParams('?rent=0'), { overrides: {}, applied: false });
+    assert.deepEqual(Calc.parseUrlParams('?rent=<script>alert(1)</script>'), {
+      overrides: {},
+      applied: false,
+    });
+    assert.deepEqual(Calc.parseUrlParams('?__proto__=1&constructor=2'), {
+      overrides: {},
+      applied: false,
+    });
+    assert.deepEqual(Calc.parseUrlParams('?rent=' + '0'.repeat(260) + '70000'), {
+      overrides: {},
+      applied: false,
     });
   });
 
-  it('ignores invalid or dangerous URL parameters', () => {
-    const res = Calc.parseUrlParams('?rent=-500&takehome=abc&season=invalid');
-    assert.equal(res.applied, false);
-    assert.deepEqual(res.overrides, {});
+  it('prevents null/empty/boolean coercion to 0 and prototype keys in sanitizeState', () => {
+    const sanitized = Calc.sanitizeState({
+      depositMonths: null,
+      keyMoneyMonths: '',
+      guaranteeRate: false,
+      brokerageMonths: null,
+      volume: '__proto__',
+    });
+    assert.equal(sanitized.depositMonths, 1);
+    assert.equal(sanitized.keyMoneyMonths, 1);
+    assert.equal(sanitized.guaranteeRate, 0.5);
+    assert.equal(sanitized.brokerageMonths, 1.1);
+    assert.equal(sanitized.volume, 'single_std');
   });
 });
 
@@ -227,6 +270,31 @@ describe('HTML, assets, security & forbidden words integrity', () => {
     assert.equal(/\sstyle="/.test(html), false);
     assert.equal(/違法|ぼったくり|詐欺/.test(html + '\n' + jsAll + '\n' + css), false);
     assert.ok(css.includes('[hidden]:not([hidden="until-found"])'));
+  });
+
+  it('places CSP and strict-origin referrer before all scripts and enforces link/form hardening', () => {
+    const cspIdx = html.indexOf('<meta http-equiv="Content-Security-Policy"');
+    const refIdx = html.indexOf('<meta name="referrer" content="strict-origin"');
+    const firstScriptIdx = html.indexOf('<script');
+    assert.ok(cspIdx > 0 && cspIdx < firstScriptIdx, 'CSP meta must precede first script');
+    assert.ok(refIdx > 0 && refIdx < firstScriptIdx, 'referrer meta must precede first script');
+    assert.ok(html.includes("script-src-attr 'none'"));
+    assert.equal(html.includes('hbb.afl.rakuten.co.jp'), false);
+    assert.equal(html.includes('thumbnail.image.rakuten.co.jp'), false);
+
+    const blankLinks = html.match(/<a\s[^>]*target="_blank"[^>]*>/g) || [];
+    assert.ok(blankLinks.length > 0);
+    blankLinks.forEach((tag) => {
+      const relMatch = tag.match(/rel="([^"]*)"/);
+      assert.ok(relMatch, 'target=_blank link must have rel: ' + tag);
+      const relTokens = relMatch[1].split(/\s+/);
+      assert.ok(relTokens.includes('noopener'), 'missing noopener: ' + tag);
+      assert.ok(relTokens.includes('noreferrer'), 'missing noreferrer: ' + tag);
+    });
+
+    assert.ok(appJs.includes('e.preventDefault()'));
+    assert.ok(appJs.includes('window.history.replaceState'));
+    assert.ok(appJs.includes('const copied = document.execCommand'));
   });
 
   it('includes valid favicon.svg and 1200x630 ogp.png', () => {

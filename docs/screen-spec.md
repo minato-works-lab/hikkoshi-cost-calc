@@ -39,10 +39,27 @@
 
 ## 4. URLパラメータ連携
 
-- `?rent=<円>&takehome=<円>&season=peak|normal` に対応
-- 異常値・負数・範囲外パラメータは安全に無視
+- `?rent=<円>&season=peak|normal` に対応
+  - `rent` は `10,000〜2,000,000` 円の整数のみ受理（小数・極小値・文字列長超過・不正形式は無視）
+  - `season` は `peak` / `normal` のみ受理
+  - クエリ全体が 256 文字を超える場合は一括無視
+- 読取直後に `history.replaceState` でアドレスバーからクエリ文字列を除去する
+- 保存済み条件（`localStorage`）がある状態で URL パラメータ付きアクセスした場合は「一時反映モード」として扱い、保存条件を無言上書きせず「URLの条件を一時反映中（保存条件は未変更）」と「保存条件に戻す」ボタンを表示する
 
-## 5. 計測イベント（`dataLayer`）
+### セキュリティ・プライバシー設計判断：`takehome` パラメータを廃止した理由
+
+当初の企画では `?rent=<円>&takehome=<円>&season=peak|normal` の 3 パラメータを受け入れる設計としていたが、公開前の独立セキュリティ・プライバシーレビューの結果、**`takehome`（手取り月収）の URL パラメータ受理を廃止**した。
+
+- **第三者スクリプト・解析への露出防止:** URL クエリ文字列に含めた手取り月収は、GTM/GA4 の `page_location` や AdSense の広告リクエスト URL にそのまま含まれるリスクがある。
+- **同一オリジン `Referer`・ブラウザ履歴への残存防止:** ページ遷移時の `Referer`（対策として `<meta name="referrer" content="strict-origin">` も併用）やブラウザ履歴に個人の収入水準が残るのを避ける。
+- **既存方針との一貫性:** 本ツールの SNS 共有サマリーでは手取り月収・貯金額を意図的に除外しており、URL パラメータ側でも同様に機微度が高い収入情報を扱わない方針に統一した。
+
+## 5. セキュリティ・計測イベント
+
+- `<meta charset>` / `viewport` / `referrer`（`strict-origin`） / `Content-Security-Policy`（`script-src-attr 'none'` を含み、未使用ドメインは除外）を `<head>` の全 `<script>` タグより前に配置
+- フォームの意図しない GET 送信を防ぐため `form-action 'none'` と `submit` 時の `preventDefault()` を併用
+
+### 計測イベント（`dataLayer`）
 
 - `cost_calculate`（`season_type`, `rent_band`）
 - `option_toggle`（`option_name`, `enabled`）
