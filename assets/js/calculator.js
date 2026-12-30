@@ -383,8 +383,8 @@
         saving: standardBrokerage - currentBrokerage,
         detail:
           state.brokerageMonths === 0
-            ? '仲介手数料の減額・無料適用が可能か'
-            : '仲介手数料が0.55ヶ月（原則上限）となるか、事前承諾のうえ1.1ヶ月となる条件か',
+            ? '減額・無料適用が可能か'
+            : '原則上限の0.55ヶ月となるか、事前承諾のうえ1.1ヶ月となる条件か',
       });
     }
     if (!state.disinfection) {
@@ -392,7 +392,7 @@
         key: 'disinfection',
         label: '室内消毒・抗菌施工',
         saving: state.disinfectionFee,
-        detail: '室内消毒・抗菌施工が任意項目として外せるか',
+        detail: '任意項目として外せるか',
       });
     }
     if (!state.support24) {
@@ -400,7 +400,7 @@
         key: 'support24',
         label: '24時間安心サポート',
         saving: state.support24Fee,
-        detail: '24時間安心サポートの加入が任意か（外した場合の対応範囲を含む）',
+        detail: '加入が任意か（外した場合の対応範囲を含む）',
       });
     }
     if (!state.pestFire) {
@@ -408,7 +408,7 @@
         key: 'pestFire',
         label: '害虫駆除・簡易消火器等',
         saving: state.pestFireFee,
-        detail: '害虫駆除や簡易消火器等の付帯商品を外せるか',
+        detail: '付帯商品として外せるか',
       });
     }
     if (state.fireInsurance === 'self') {
@@ -416,7 +416,7 @@
         key: 'fireInsurance',
         label: '火災保険の見直し',
         saving: Math.max(0, state.fireInsuranceAgencyFee - effectiveFireInsurance),
-        detail: '指定保険の加入が必須か、同等の補償条件で自身で手配する保険を利用可能か',
+        detail: '指定保険が必須か、同等補償の別保険を利用可能か',
       });
     }
 
@@ -497,7 +497,7 @@
 
     const lines = [
       'お世話になっております。お見積りのご共有ありがとうございます。',
-      '内容を確認いたしました。前向きに検討しており、契約前に以下の点について念のためご相談させていただけますでしょうか。',
+      '内容を確認いたしました。契約前に以下の点について念のため確認させていただけますでしょうか。',
       '',
     ];
 

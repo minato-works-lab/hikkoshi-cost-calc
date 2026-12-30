@@ -149,6 +149,7 @@ describe('confirm message & share summary safety', () => {
     assert.ok(msg.includes('仲介手数料'));
     assert.ok(msg.includes('室内消毒・抗菌施工'));
     assert.ok(msg.includes('火災保険の見直し'));
+    assert.equal(msg.includes('前向きに検討しており'), false);
     assert.equal(/\[[^\]]+\]|◯◯|○○/.test(msg), false);
     assert.equal(/違法|ぼったくり|詐欺/.test(msg), false);
   });
@@ -310,7 +311,11 @@ describe('HTML, assets, security & forbidden words integrity', () => {
     assert.equal(html.includes('翌月前家賃'), false);
     assert.ok(html.includes('遮光カーテン・LED照明'));
     assert.ok(appJs.includes('一部入力例'));
-    assert.ok(appJs.includes('当サイトのフリマツールで資金を作る'));
+    assert.ok(appJs.includes('一般的な生活防衛費の目安'));
+    assert.ok(appJs.includes('C.URLS.profitCalc'));
+    assert.ok(appJs.includes('C.URLS.shippingCalc'));
+    assert.ok(appJs.includes('takehome: C.DEFAULTS.takehome'));
+    assert.ok(appJs.includes("addEventListener('mouseup'"));
     assert.ok(appJs.includes('来月分の家賃（前払い）'));
   });
 

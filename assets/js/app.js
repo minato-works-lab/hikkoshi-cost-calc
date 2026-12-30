@@ -193,7 +193,7 @@
     }
   }
 
-  // --- Storage (opt-in only, never store savings) ---
+  // --- Storage (opt-in only, never store takehome or savings) ---
   function loadSavedPrefs() {
     try {
       const raw = window.localStorage.getItem(C.STORAGE_KEY);
@@ -202,6 +202,7 @@
       if (!parsed || typeof parsed !== 'object') return null;
       const sanitized = Calc.sanitizeState(parsed);
       sanitized.savings = null; // Never restore/store savings
+      sanitized.takehome = C.DEFAULTS.takehome; // Never restore/store takehome income
       return sanitized;
     } catch (_err) {
       return null;
@@ -211,7 +212,10 @@
   function persistPrefs() {
     if (!saveEnabled || isUrlTempMode) return;
     try {
-      const payload = Object.assign({}, state, { savings: null });
+      const payload = Object.assign({}, state, {
+        savings: null,
+        takehome: C.DEFAULTS.takehome,
+      });
       window.localStorage.setItem(C.STORAGE_KEY, JSON.stringify(payload));
     } catch (_err) {
       // Ignore storage quota / disabled errors
@@ -226,10 +230,12 @@
     }
   }
 
-  // --- Select all on focus (iOS Safari safe) ---
+  // --- Select all on focus (iOS Safari safe with mouseup guard) ---
   function attachNumericInput(inputEl, options) {
     const opts = options || {};
+    let justFocused = false;
     inputEl.addEventListener('focus', function () {
+      justFocused = true;
       const raw = inputEl.value.replace(/[,\s]/g, '');
       inputEl.value = raw;
       setTimeout(function () {
@@ -237,6 +243,13 @@
           inputEl.select();
         }
       }, 0);
+    });
+
+    inputEl.addEventListener('mouseup', function (e) {
+      if (justFocused) {
+        e.preventDefault();
+        justFocused = false;
+      }
     });
 
     inputEl.addEventListener('input', function () {
@@ -409,19 +422,34 @@
         '初期費用に対して手元貯金が不足する見込みです。オプションの見直し、時期の調整、または不用品の整理もご検討ください。';
     } else {
       title.textContent =
-        '生活防衛費の目安（手取り3ヶ月分：約' + Calc.formatMan(result.livingDefenseThreshold) + '）をやや下回ります';
+        '一般的な生活防衛費の目安（手取り3ヶ月分：約' + Calc.formatMan(result.livingDefenseThreshold) + '）をやや下回ります';
       text.textContent =
         '目安まであと ' + Calc.formatYen(result.defenseGap) + '。無理のない範囲で家賃ラインや家具予算の調整をおすすめします。';
     }
 
-    const link = document.createElement('a');
-    link.href = '#furima-cross-sell';
-    link.className = 'status-banner-link';
-    link.textContent = '当サイトのフリマツールで資金を作る ↓';
+    const linksWrap = document.createElement('div');
+    linksWrap.className = 'status-banner-links';
+
+    const profitLink = document.createElement('a');
+    profitLink.href = C.URLS.profitCalc;
+    profitLink.target = '_blank';
+    profitLink.rel = 'noopener noreferrer';
+    profitLink.className = 'status-banner-link';
+    profitLink.textContent = '不用品の売却利益を試算（フリマ利益計算）→';
+
+    const shippingLink = document.createElement('a');
+    shippingLink.href = C.URLS.shippingCalc;
+    shippingLink.target = '_blank';
+    shippingLink.rel = 'noopener noreferrer';
+    shippingLink.className = 'status-banner-link';
+    shippingLink.textContent = '最安の発送方法を確認（フリマ送料計算）→';
+
+    linksWrap.appendChild(profitLink);
+    linksWrap.appendChild(shippingLink);
 
     banner.appendChild(title);
     banner.appendChild(text);
-    banner.appendChild(link);
+    banner.appendChild(linksWrap);
     elSavingsStatusSlot.appendChild(banner);
   }
 
@@ -670,7 +698,10 @@
     if (elBtnRestoreSaved) {
       elBtnRestoreSaved.addEventListener('click', function () {
         if (!savedPrefsBackup) return;
-        state = Object.assign({}, savedPrefsBackup);
+        state = Object.assign({}, savedPrefsBackup, {
+          takehome: state.takehome,
+          savings: state.savings,
+        });
         isUrlTempMode = false;
         isExampleMode = false;
         elUrlOverrideBar.hidden = true;
@@ -798,12 +829,18 @@
         elUrlOverrideBar.hidden = true;
         if (!saveEnabled) {
           saveEnabled = true;
-          savedPrefsBackup = Object.assign({}, state, { savings: null });
+          savedPrefsBackup = Object.assign({}, state, {
+            savings: null,
+            takehome: C.DEFAULTS.takehome,
+          });
           persistPrefs();
           elSavedRestoredBadge.hidden = false;
-          showToast('この端末内に現在の条件を保存しました（貯金額は保存対象外）');
+          showToast('この端末内に物件・引越し条件を保存しました（手取り・貯金額は保存対象外）');
         } else {
-          savedPrefsBackup = Object.assign({}, state, { savings: null });
+          savedPrefsBackup = Object.assign({}, state, {
+            savings: null,
+            takehome: C.DEFAULTS.takehome,
+          });
           persistPrefs();
           elSavedRestoredBadge.hidden = false;
           showToast('現在の表示条件で保存内容を更新しました');
@@ -814,9 +851,12 @@
 
       saveEnabled = !saveEnabled;
       if (saveEnabled) {
-        savedPrefsBackup = Object.assign({}, state, { savings: null });
+        savedPrefsBackup = Object.assign({}, state, {
+          savings: null,
+          takehome: C.DEFAULTS.takehome,
+        });
         persistPrefs();
-        showToast('この端末内に現在の条件を保存しました（貯金額は保存対象外）');
+        showToast('この端末内に物件・引越し条件を保存しました（手取り・貯金額は保存対象外）');
       } else {
         savedPrefsBackup = null;
         clearSavedPrefs();

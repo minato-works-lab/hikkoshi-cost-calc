@@ -536,12 +536,20 @@ body {
   color: var(--text-secondary);
 }
 
+.status-banner-links {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-top: 6px;
+}
+
 .status-banner-link {
   display: inline-block;
-  margin-top: 4px;
+  align-self: flex-start;
   font-weight: 700;
   color: var(--primary);
   text-decoration: underline;
+  text-underline-offset: 2px;
 }
 
 /* Summary details & chevron */
@@ -1005,16 +1013,16 @@ details[open] > .summary-trigger::after,
   min-height: 62px;
   padding: 8px 8px;
   font-family: inherit;
-  background-color: var(--bg-tint);
-  border: 1px solid var(--primary-border);
+  background-color: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
   border-radius: var(--radius-sm);
   cursor: pointer;
   text-align: left;
 }
 
 .rent-line-btn:hover {
-  background-color: var(--primary-soft-hover);
-  border-color: var(--primary);
+  background-color: var(--bg-hover);
+  border-color: var(--primary-border);
 }
 
 .rent-line-btn.is-active {
