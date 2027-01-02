@@ -311,6 +311,9 @@ describe('HTML, assets, security & forbidden words integrity', () => {
     assert.equal(html.includes('翌月前家賃'), false);
     assert.ok(html.includes('遮光カーテン・LED照明'));
     assert.ok(appJs.includes('一部入力例'));
+    assert.ok(appJs.includes('家賃などは入力例'));
+    assert.ok(html.includes('id="takehome-example-tag"'));
+    assert.ok(html.includes('id="rent-example-tag"'));
     assert.ok(appJs.includes('一般的な生活防衛費の目安'));
     assert.ok(appJs.includes('C.URLS.profitCalc'));
     assert.ok(appJs.includes('C.URLS.shippingCalc'));

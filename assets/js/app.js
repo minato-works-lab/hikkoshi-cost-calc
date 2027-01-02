@@ -10,6 +10,9 @@
   let state = Object.assign({}, C.DEFAULTS);
   let isExampleMode = true;
   let hasUserEdited = false;
+  let rentTouched = false;
+  let takehomeTouched = false;
+  let anyOtherTouched = false;
   let saveEnabled = false;
   let isUrlTempMode = false;
   let savedPrefsBackup = null;
@@ -39,10 +42,12 @@
   const elBreakdownList = document.getElementById('breakdown-list');
 
   const elInputTakehome = document.getElementById('input-takehome');
+  const elTakehomeExampleTag = document.getElementById('takehome-example-tag');
   const elErrorTakehome = document.getElementById('error-takehome');
   const elRentLineList = document.getElementById('rent-line-list');
 
   const elInputRent = document.getElementById('input-rent');
+  const elRentExampleTag = document.getElementById('rent-example-tag');
   const elErrorRent = document.getElementById('error-rent');
   const elInputMgmt = document.getElementById('input-mgmt');
   const elErrorMgmt = document.getElementById('error-mgmt');
@@ -264,6 +269,13 @@
       if (res.ok) {
         isExampleMode = false;
         hasUserEdited = true;
+        if (opts.key === 'rent') {
+          rentTouched = true;
+        } else if (opts.key === 'takehome') {
+          takehomeTouched = true;
+        } else {
+          anyOtherTouched = true;
+        }
         state[opts.key] = res.value;
         persistPrefs();
         render();
@@ -345,6 +357,7 @@
       btn.addEventListener('click', function () {
         isExampleMode = false;
         hasUserEdited = true;
+        rentTouched = true;
         state.rent = line.roundedThousand;
         elInputRent.value = formatInputValue(state.rent);
         setFieldError(elInputRent, elErrorRent, '');
@@ -492,10 +505,17 @@
   function render() {
     const result = Calc.calculateAll(state);
 
-    // Example badge (keep visible as 一部入力例 when only URL hints override defaults)
-    if (isExampleMode && !isUrlTempMode) {
+    // Per-field example tags
+    if (elTakehomeExampleTag) elTakehomeExampleTag.hidden = takehomeTouched;
+    if (elRentExampleTag) elRentExampleTag.hidden = rentTouched;
+
+    // Hero example badge (keep visible until rent itself is changed/restored)
+    if (!rentTouched && !takehomeTouched && !anyOtherTouched && !isUrlTempMode) {
       elExampleBadge.hidden = false;
       elExampleBadge.textContent = '入力例';
+    } else if (!rentTouched) {
+      elExampleBadge.hidden = false;
+      elExampleBadge.textContent = '家賃などは入力例';
     } else if (isUrlTempMode && !savedPrefsBackup && !hasUserEdited) {
       elExampleBadge.hidden = false;
       elExampleBadge.textContent = '一部入力例';
@@ -678,6 +698,13 @@
       btn.addEventListener('click', function () {
         isExampleMode = false;
         hasUserEdited = true;
+        if (stateKey === 'takehome') {
+          takehomeTouched = true;
+        } else if (stateKey === 'rent') {
+          rentTouched = true;
+        } else {
+          anyOtherTouched = true;
+        }
         const raw = btn.getAttribute(dataAttr);
         state[stateKey] = parseFn ? parseFn(raw) : raw;
         if (afterFn) afterFn(state[stateKey]);
@@ -704,6 +731,7 @@
         });
         isUrlTempMode = false;
         isExampleMode = false;
+        rentTouched = true;
         elUrlOverrideBar.hidden = true;
         elSavedRestoredBadge.hidden = false;
         syncInputsFromState();
@@ -769,6 +797,7 @@
     elSelectMoveInDay.addEventListener('change', function () {
       isExampleMode = false;
       hasUserEdited = true;
+      anyOtherTouched = true;
       state.moveInDay = Number(elSelectMoveInDay.value) || 1;
       persistPrefs();
       render();
@@ -805,6 +834,7 @@
         const key = btn.getAttribute('data-option');
         isExampleMode = false;
         hasUserEdited = true;
+        anyOtherTouched = true;
         state[key] = !state[key];
         pushEvent('option_toggle', { option_name: key, enabled: state[key] });
         persistPrefs();
@@ -815,6 +845,7 @@
     elInputPeakMult.addEventListener('input', function () {
       isExampleMode = false;
       hasUserEdited = true;
+      anyOtherTouched = true;
       state.peakMultiplier = Math.round(Number(elInputPeakMult.value) * 10) / 10;
       if (state.season !== 'peak') {
         state.season = 'peak';
@@ -899,6 +930,7 @@
         const val = Number(btn.getAttribute('data-savings-preset'));
         isExampleMode = false;
         hasUserEdited = true;
+        anyOtherTouched = true;
         if (state.savings === val) {
           state.savings = null;
           elInputSavings.value = '';
@@ -925,10 +957,16 @@
         state: Object.assign({}, state),
         isExampleMode: isExampleMode,
         hasUserEdited: hasUserEdited,
+        rentTouched: rentTouched,
+        takehomeTouched: takehomeTouched,
+        anyOtherTouched: anyOtherTouched,
       };
       state = Object.assign({}, C.DEFAULTS);
       isExampleMode = true;
       hasUserEdited = false;
+      rentTouched = false;
+      takehomeTouched = false;
+      anyOtherTouched = false;
       isConfirmExpanded = false;
       isUrlTempMode = false;
       elUrlOverrideBar.hidden = true;
@@ -941,6 +979,9 @@
           state = lastSnapshot.state;
           isExampleMode = lastSnapshot.isExampleMode;
           hasUserEdited = lastSnapshot.hasUserEdited;
+          rentTouched = lastSnapshot.rentTouched;
+          takehomeTouched = lastSnapshot.takehomeTouched;
+          anyOtherTouched = lastSnapshot.anyOtherTouched;
           lastSnapshot = null;
           syncInputsFromState();
           persistPrefs();
@@ -1010,6 +1051,8 @@
       state = saved;
       saveEnabled = true;
       isExampleMode = false;
+      rentTouched = true;
+      takehomeTouched = false; // takehome is intentionally never persisted
       savedPrefsBackup = Object.assign({}, saved);
     }
 
@@ -1018,6 +1061,11 @@
       state = Calc.sanitizeState(Object.assign({}, state, urlResult.overrides));
       isExampleMode = false;
       isUrlTempMode = true;
+      if (Object.prototype.hasOwnProperty.call(urlResult.overrides, 'rent')) {
+        rentTouched = true;
+      } else {
+        anyOtherTouched = true;
+      }
       elSavedRestoredBadge.hidden = true;
       if (elUrlOverrideBar) {
         elUrlOverrideBar.hidden = false;
